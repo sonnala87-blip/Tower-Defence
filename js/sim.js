@@ -56,8 +56,6 @@
     this.cols = data.grid.cols;
     this.rows = data.grid.rows;
     this.paths = this.map.paths.map(buildPath);
-    var p0 = this.map.paths[0];
-    this.flyPath = buildPath([p0[0], p0[p0.length - 1]]);
 
     this.pathSet = {};
     this.map.paths.forEach(function (pts) {
@@ -326,7 +324,7 @@
   G.spawn = function (s) {
     var def = this.data.enemies[s.enemy];
     var hp = def.hp * Math.pow(this.data.economy.enemyHpGrowthPerWave, this.waveIndex - 1);
-    var path = def.flying ? this.flyPath : this.paths[s.path];
+    var path = this.paths[s.path]; // 공중 유닛도 정해진 길을 따라 이동 (길막기만 무시)
     var e = {
       uid: this.uid++, type: s.enemy, def: def, hp: hp, maxHp: hp, speed: def.speed, armor: def.armor,
       reward: def.reward, lifeDamage: def.lifeDamage, flying: def.flying, boss: !!def.boss,
