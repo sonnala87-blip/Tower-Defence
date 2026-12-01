@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#2b3245">
-<title>세모귀 디펜스 프로토타입</title>
+<title>타워 디펜스 프로토타입</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -21,23 +21,20 @@
   <button id="btnMenu" class="icon" title="메뉴">≡</button>
 </header>
 
-<div id="hint">영웅 카드를 끌어 길 옆 풀밭에 놓으세요. 놓은 영웅은 언제든 다시 끌어 옮길 수 있어요.</div>
+<div id="hint">타워 카드를 끌어 길 옆 풀밭에 지으세요. 영웅 고양이는 끌어서 길목으로 옮겨요.</div>
 
 <footer id="roster"></footer>
 
 <div id="panel" class="hidden">
   <div class="panel-head"><span id="pName"></span> <span id="pLevel" class="lv"></span><button id="pClose" class="x">×</button></div>
   <div id="pStats" class="pstats"></div>
-  <div class="panel-btns">
-    <button id="pUpgrade" class="primary"></button>
-    <button id="pRecall"></button>
-  </div>
-  <div class="ptip">끌어서 옮기기: 비용·대기 없음</div>
+  <div id="pBtns" class="panel-btns"></div>
+  <div id="pTip" class="ptip"></div>
 </div>
 
 <div id="overlay" class="hidden">
   <div class="card">
-    <h1 id="ovTitle">세모귀 디펜스</h1>
+    <h1 id="ovTitle">타워 디펜스</h1>
     <p id="ovText"></p>
     <div id="ovMaps" class="maps"></div>
     <div class="ov-btns">
