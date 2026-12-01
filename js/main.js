@@ -3,40 +3,51 @@
   "use strict";
   var DATA = window.GAME_DATA;
   var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
 
   var stage = $("stage");
   var view = new TDView(stage, DATA);
   var game = null;
   var speed = 1, paused = true;
-  var armed = null;          // 탭-탭 배치용으로 고른 영웅 id
-  var selected = null;       // 선택한 배치 영웅 uid
-  var drag = null;           // 드래그 상태
-  var hover = null;          // PC 마우스 위치의 칸
+  var armed = null;          // 탭-탭 건설용으로 고른 타워 종류
+  var selected = null;       // { kind: "tower", uid } | { kind: "cat" }
+  var drag = null;
   var hintShown = true;
   var DRAG_PX = 8;
+  var TYPES = Object.keys(DATA.towers);
 
-  // ---------- 영웅 카드 ----------
+  // ---------- 타워 카드 + 고양이 버튼 ----------
   var cards = {};
-  DATA.heroes.forEach(function (h) {
+  TYPES.forEach(function (type) {
+    var d = DATA.towers[type];
     var el = document.createElement("div");
     el.className = "hero-card";
-    el.style.setProperty("--c", h.color);
-    el.innerHTML = '<span class="key">' + h.key + '</span><span class="tri"></span><span class="txt"><span class="nm">' + h.name +
-      '</span><span class="cost">' + h.cost + "G</span></span>";
-    el.title = h.role + " · " + h.desc;
-    el.addEventListener("pointerdown", function (ev) { onCardDown(ev, h.id); });
+    el.style.setProperty("--c", d.color);
+    el.innerHTML = '<span class="key">' + d.key + '</span><span class="tw tw-' + type + '"></span><span class="txt"><span class="nm">' +
+      esc(d.name) + '</span><span class="cost">' + d.levels[0].cost + "G</span></span>";
+    el.title = d.desc;
+    el.addEventListener("pointerdown", function (ev) { onCardDown(ev, type); });
     $("roster").appendChild(el);
-    cards[h.id] = el;
+    cards[type] = el;
   });
+  var catCard = document.createElement("div");
+  catCard.className = "hero-card cat-card";
+  catCard.style.setProperty("--c", "#ffa726");
+  catCard.innerHTML = '<span class="key">C</span><span class="tw tw-cat"></span><span class="txt"><span class="nm">영웅 고양이</span><span class="cost" id="catState">출전</span></span>';
+  catCard.title = "영웅 고양이: 끌어서 또는 선택 후 땅을 눌러 이동 (쿨타임 없음)";
+  catCard.addEventListener("pointerdown", function (ev) { onCatDown(ev, true); });
+  $("roster").appendChild(catCard);
 
   function refreshCards() {
-    DATA.heroes.forEach(function (h) {
-      var el = cards[h.id], dep = game.deployedOf(h.id);
-      el.classList.toggle("deployed", !!dep);
-      el.classList.toggle("poor", !dep && game.gold < h.cost);
-      el.classList.toggle("armed", armed === h.id);
-      el.querySelector(".cost").textContent = dep ? "Lv" + dep.level + " 출전" : h.cost + "G";
+    TYPES.forEach(function (type) {
+      var el = cards[type];
+      el.classList.toggle("poor", !game.canAfford(type));
+      el.classList.toggle("armed", armed === type);
     });
+    var c = game.cat;
+    catCard.classList.toggle("armed", !!(selected && selected.kind === "cat"));
+    $("catState").textContent = c.dead ? "부활 " + Math.ceil(c.respawnAt - game.time) + "초" : "체력 " + Math.ceil(c.hp) + "/" + c.maxHp;
+    catCard.classList.toggle("poor", c.dead);
   }
 
   // ---------- 시작 / 재시작 ----------
@@ -55,7 +66,7 @@
     updateHud();
   }
 
-  function showStartScreen(title, text, showRetry) {
+  function showStartScreen(title, text, mode) {
     paused = true;
     $("ovTitle").textContent = title;
     $("ovText").textContent = text;
@@ -63,13 +74,14 @@
     maps.innerHTML = "";
     DATA.maps.forEach(function (m) {
       var b = document.createElement("button");
-      b.innerHTML = m.name + "<small>" + m.desc + "</small>";
+      b.innerHTML = esc(m.name) + "<small>" + esc(m.desc) + "</small>";
       b.addEventListener("click", function () { newGame(m.id); });
       maps.appendChild(b);
     });
-    $("ovRetry").classList.toggle("hidden", !showRetry);
+    $("ovRetry").classList.toggle("hidden", !mode);
+    $("ovRetry").textContent = mode === "menu" ? "처음부터" : "다시 하기";
     $("ovCopy").classList.toggle("hidden", !game || !game.log.length);
-    $("ovResume").classList.toggle("hidden", !(game && !game.result && showRetry === "menu"));
+    $("ovResume").classList.toggle("hidden", !(game && !game.result && mode === "menu"));
     $("overlay").classList.remove("hidden");
   }
   function hideOverlay() { $("overlay").classList.add("hidden"); }
@@ -77,11 +89,7 @@
   $("ovRetry").addEventListener("click", function () { newGame(currentMap); });
   $("ovResume").addEventListener("click", function () { hideOverlay(); paused = false; updateHud(); });
   $("ovCopy").addEventListener("click", copyLog);
-  $("btnMenu").addEventListener("click", function () {
-    showStartScreen("일시정지", "맵을 고르면 새로 시작해요.", "menu");
-    $("ovRetry").classList.remove("hidden");
-    $("ovRetry").textContent = "처음부터";
-  });
+  $("btnMenu").addEventListener("click", function () { showStartScreen("일시정지", "맵을 고르면 새로 시작해요.", "menu"); });
 
   // ---------- HUD ----------
   function updateHud() {
@@ -107,10 +115,7 @@
   $("btnSpeed").addEventListener("click", function () { speed = speed === 1 ? 2 : 1; updateHud(); });
   $("btnPause").addEventListener("click", togglePause);
   function togglePause() { if (game && !game.result) { paused = !paused; updateHud(); } }
-  function startWave() {
-    if (game && game.startWave()) { paused = false; hideHint(); updateHud(); }
-  }
-
+  function startWave() { if (game && game.startWave()) { paused = false; hideHint(); updateHud(); } }
   function hideHint() { if (hintShown) { hintShown = false; $("hint").classList.add("hidden"); } }
 
   var toastTimer = null;
@@ -134,73 +139,152 @@
   }
 
   // ---------- 선택 패널 ----------
-  function selectHero(uid) {
-    selected = uid;
+  var panelKey = "";
+  function select(sel) {
+    selected = sel;
     armed = null;
-    refreshPanel();
+    panelKey = "";
     $("panel").classList.remove("hidden");
+    refreshPanel();
     updateHud();
   }
-  function hidePanel() { selected = null; $("panel").classList.add("hidden"); }
+  function hidePanel() { selected = null; panelKey = ""; $("panel").classList.add("hidden"); view.hideOverlay(); }
+
+  function statLine(label, value) { return label + " <b>" + value + "</b>"; }
+
+  function towerStatsHtml(t) {
+    var s = game.towerStats(t), parts = [];
+    if (t.type === "barracks") {
+      var info = game.barracksUnitInfo(t), u = DATA.units[info.unit];
+      parts.push(statLine(u.name, "×" + info.count) + " · " + statLine("체력", u.hp) + " · " + statLine("방어", u.armor) + " · " + statLine("공격", u.damage));
+      if (u.range > 1) parts.push("원거리 " + u.range + "칸" + (u.air ? ", 공중 공격" : ""));
+      if (u.splash) parts.push("광역 공격");
+      if (u.selfHeal) parts.push("체력 50% 아래에서 자가 치유");
+      parts.push("쓰러지면 " + DATA.towers.barracks.respawn + "초 뒤 다시 나옴");
+    } else {
+      parts.push(statLine("피해", Math.round(s.damage)) + " · " + statLine("간격", s.interval + "s") + " · " + statLine("사거리", s.range));
+      parts.push((s.dmgType === "magic" ? "방어력 무시" : "물리 피해") + (s.air ? " · 공중 공격" : " · 지상만"));
+    }
+    if (t.special) parts.push(esc(DATA.specials[t.special].desc));
+    if (s.ability) {
+      var cd = t.abilityCd > 0 ? " (" + Math.ceil(t.abilityCd) + "초)" : " (준비됨)";
+      parts.push('<span class="abil">★ ' + esc(s.ability.name) + cd + "</span> " + esc(s.ability.desc) + ", " + s.ability.cooldown + "초마다");
+    }
+    return parts.join("<br>");
+  }
 
   function refreshPanel() {
-    var h = game.heroByUid(selected);
-    if (!h) { hidePanel(); return; }
-    var def = game.heroDefs[h.id], st = game.heroStats(h), cost = game.upgradeCost(h);
-    $("pName").textContent = def.name;
-    $("pLevel").textContent = "Lv " + h.level + "/" + DATA.heroLevels.maxLevel;
-    var s = "<b>" + def.role + "</b> · " + def.desc + "<br>피해 <b>" + Math.round(st.damage * 10) / 10 + "</b>" +
-      (st.buff ? ' <span style="color:#ffca28">(+' + Math.round(st.buff * 100) + "%)</span>" : "") +
-      " · 간격 <b>" + st.interval + "s</b> · 사거리 <b>" + st.range.toFixed(1) + "</b>";
-    if (st.auraBonus) s += "<br>응원 범위 <b>" + st.auraRange.toFixed(1) + "</b> · 공격력 <b>+" + Math.round(st.auraBonus * 100) + "%</b>";
-    $("pStats").innerHTML = s;
-    var up = $("pUpgrade");
-    if (cost === null) { up.textContent = "최대 레벨"; up.disabled = true; }
-    else { up.textContent = "레벨업 " + cost + "G"; up.disabled = game.gold < cost || !!game.result; }
-    $("pRecall").textContent = "퇴각 +" + game.recallValue(h) + "G";
-    if (!drag) view.showOverlay(h.tx, h.ty, st.range, null, st.auraRange);
+    if (!selected) return;
+    if (selected.kind === "cat") {
+      var c = game.cat, cd = c.def;
+      $("pName").textContent = cd.name;
+      $("pLevel").textContent = "";
+      $("pStats").innerHTML = statLine("체력", Math.ceil(c.hp) + "/" + c.maxHp) + " · " + statLine("방어", cd.armor) + " · " + statLine("공격", cd.damage) +
+        "<br>적 " + cd.cap + "명까지 막고 싸움. 쉬는 동안 체력 회복. 쓰러지면 " + cd.respawn + "초 뒤 부활" +
+        (c.dead ? '<br><b style="color:#ff5252">부활까지 ' + Math.ceil(c.respawnAt - game.time) + "초</b>" : "");
+      if (panelKey !== "cat") {
+        panelKey = "cat";
+        $("pBtns").innerHTML = "";
+        $("pTip").textContent = "땅을 누르거나 고양이를 끌어서 이동 (쿨타임 없음)";
+      }
+      if (!drag) view.showOverlay(c.homeX, c.homeY, cd.guard, true, null, null);
+      return;
+    }
+    var t = game.towerByUid(selected.uid);
+    if (!t) { hidePanel(); return; }
+    var s = game.towerStats(t);
+    $("pName").textContent = s.name;
+    $("pLevel").textContent = t.special ? "특화" : t.level + "단계";
+    $("pStats").innerHTML = towerStatsHtml(t);
+    var info = game.upgradeInfo(t);
+    var key = t.uid + ":" + t.level + ":" + (t.special || "");
+    if (panelKey !== key) {
+      panelKey = key;
+      var html = "";
+      if (info && info.kind === "level") {
+        html += '<button class="primary" data-act="up">' + (t.level + 1) + "단계 업그레이드 · " + info.cost + "G</button>";
+      } else if (info && info.kind === "special") {
+        html += '<div class="spec-title">특화 타워로 전직</div>';
+        info.options.forEach(function (o) {
+          html += '<button class="spec" data-act="spec" data-id="' + o.id + '" style="--c:' + o.color + '"><span class="sp-h"><b>' + esc(o.name) +
+            "</b><span>" + o.cost + 'G</span></span><span class="sp-d">' + esc(o.desc) + (o.ability ? "<br>★ " + esc(o.ability.name) + ": " + esc(o.ability.desc) : "") + "</span></button>";
+        });
+      }
+      html += '<button data-act="sell" class="sell">철거 +' + game.sellValue(t) + "G</button>";
+      $("pBtns").innerHTML = html;
+      $("pTip").textContent = t.type === "barracks" ? "병사는 가까운 길목에 모여 적을 막아요" : "";
+    }
+    // 골드에 따라 버튼 활성화
+    Array.prototype.forEach.call($("pBtns").querySelectorAll("button"), function (b) {
+      var act = b.getAttribute("data-act");
+      if (act === "up") b.disabled = game.gold < info.cost;
+      if (act === "spec") {
+        var o = info.options.filter(function (x) { return x.id === b.getAttribute("data-id"); })[0];
+        b.disabled = game.gold < o.cost;
+      }
+      if (act === "sell") b.textContent = "철거 +" + game.sellValue(t) + "G";
+    });
+    if (!drag) {
+      if (t.type === "barracks") view.showOverlay(t.rally.x, t.rally.y, 1.0, true, { x: t.x, y: t.y, r: DATA.towers.barracks.rallyRange }, null);
+      else view.showOverlay(t.x, t.y, s.range, true, null, null);
+    }
   }
-  $("pClose").addEventListener("click", function () { hidePanel(); view.hideOverlay(); });
-  $("pUpgrade").addEventListener("click", function () { if (selected && game.upgrade(selected)) updateHud(); });
-  $("pRecall").addEventListener("click", function () {
-    if (selected && game.recall(selected)) { hidePanel(); view.hideOverlay(); updateHud(); }
+
+  $("pClose").addEventListener("click", hidePanel);
+  $("pBtns").addEventListener("click", function (ev) {
+    var b = ev.target.closest("button");
+    if (!b || !selected || selected.kind !== "tower") return;
+    var act = b.getAttribute("data-act");
+    if (act === "up") game.upgrade(selected.uid);
+    else if (act === "spec") game.specialize(selected.uid, b.getAttribute("data-id"));
+    else if (act === "sell") { game.sell(selected.uid); hidePanel(); }
+    updateHud();
   });
 
-  // ---------- 입력: 드래그로 투입 / 재배치 ----------
-  function heroRange(heroId, level) {
-    var def = game.heroDefs[heroId];
-    return def.range + DATA.heroLevels.rangePerLevel * ((level || 1) - 1);
+  // ---------- 입력 ----------
+  function buildRange(type) {
+    return type === "barracks" ? DATA.towers.barracks.rallyRange : DATA.towers[type].levels[0].range;
   }
 
-  function onCardDown(ev, heroId) {
+  function onCardDown(ev, type) {
     if (!game || game.result || !$("overlay").classList.contains("hidden")) return;
     ev.preventDefault();
-    var dep = game.deployedOf(heroId);
-    drag = { mode: dep ? "move" : "new", heroId: heroId, uid: dep ? dep.uid : null, sx: ev.clientX, sy: ev.clientY,
-      started: false, fromCard: true, pointerId: ev.pointerId };
+    drag = { mode: "build", type: type, sx: ev.clientX, sy: ev.clientY, started: false, pointerId: ev.pointerId };
+  }
+
+  function onCatDown(ev, fromCard) {
+    if (!game || game.result || !$("overlay").classList.contains("hidden")) return;
+    ev.preventDefault();
+    drag = { mode: "cat", sx: ev.clientX, sy: ev.clientY, started: false, pointerId: ev.pointerId, fromCard: fromCard };
+  }
+
+  function catNear(p) {
+    var c = game.cat;
+    return !c.dead && Math.hypot(p.x - c.x, p.y - c.y) < 0.55;
   }
 
   stage.addEventListener("pointerdown", function (ev) {
     if (!game || game.result) return;
     var p = view.pickTile(ev.clientX, ev.clientY);
     if (!p) return;
-    var h = game.heroAt(p.tx, p.ty);
-    if (h) {
-      drag = { mode: "move", heroId: h.id, uid: h.uid, sx: ev.clientX, sy: ev.clientY, started: false, fromCard: false, pointerId: ev.pointerId };
+    if (catNear(p)) { onCatDown(ev, false); return; }
+    var t = game.towerAt(p.tx, p.ty);
+    if (t) { drag = { mode: "tower", uid: t.uid, sx: ev.clientX, sy: ev.clientY, started: false, pointerId: ev.pointerId }; return; }
+    if (armed) {
+      if (game.canBuildAt(p.tx, p.ty) && game.canAfford(armed)) {
+        var nt = game.build(armed, p.tx, p.ty);
+        armed = null; hideHint();
+        if (nt) select({ kind: "tower", uid: nt.uid });
+      } else toast(game.canBuildAt(p.tx, p.ty) ? "골드가 부족해요" : "여기엔 지을 수 없어요");
+      updateHud();
       return;
     }
-    if (armed) {
-      if (game.isBuildable(p.tx, p.ty) && game.canDeploy(armed)) {
-        var nh = game.deploy(armed, p.tx, p.ty);
-        armed = null;
-        hideHint();
-        if (nh) selectHero(nh.uid);
-      } else if (!game.isBuildable(p.tx, p.ty)) toast("여기엔 놓을 수 없어요");
+    if (selected && selected.kind === "cat") {
+      if (game.moveCat(p.x, p.y)) hideHint(); else toast("고양이가 갈 수 없는 곳이에요");
       updateHud();
       return;
     }
     hidePanel();
-    view.hideOverlay();
     updateHud();
   });
 
@@ -209,34 +293,31 @@
     if (!drag) {
       if (armed && ev.pointerType === "mouse") {
         var hp = view.pickTile(ev.clientX, ev.clientY);
-        if (hp) { hover = hp; view.showOverlay(hp.tx, hp.ty, heroRange(armed), game.isBuildable(hp.tx, hp.ty), game.heroDefs[armed].aura && game.heroDefs[armed].aura.range); }
+        if (hp) view.showOverlay(hp.tx + 0.5, hp.ty + 0.5, buildRange(armed), game.canBuildAt(hp.tx, hp.ty), null, hp);
       }
       return;
     }
-    if (ev.pointerId !== drag.pointerId) return;
+    if (ev.pointerId !== drag.pointerId || drag.mode === "tower") return;
     if (!drag.started) {
       if (Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) < DRAG_PX) return;
-      if (drag.mode === "new" && !game.canDeploy(drag.heroId)) {
-        toast(game.gold < game.heroDefs[drag.heroId].cost ? "골드가 부족해요" : "투입할 수 없어요");
-        drag = null;
-        return;
-      }
+      if (drag.mode === "build" && !game.canAfford(drag.type)) { toast("골드가 부족해요"); drag = null; return; }
+      if (drag.mode === "cat" && game.cat.dead) { toast("고양이가 부활 중이에요"); drag = null; return; }
       drag.started = true;
-      drag.ghost = view.makeGhost(drag.heroId);
-      if (drag.mode === "move") game.setLifted(drag.uid, true);
+      if (drag.mode === "build") drag.ghost = view.makeGhost(drag.type);
       armed = null;
-      hidePanel();
+      if (drag.mode === "build") hidePanel();
       hideHint();
     }
     var p = view.pickTile(ev.clientX, ev.clientY);
     if (!p) return;
     drag.tile = p;
-    drag.ghost.position.set(p.x, 0.25, p.y);
-    var lvl = drag.uid ? game.heroByUid(drag.uid).level : 1;
-    var def = game.heroDefs[drag.heroId];
-    var valid = game.isBuildable(p.tx, p.ty, drag.uid);
-    view.showOverlay(p.tx, p.ty, heroRange(drag.heroId, lvl), valid,
-      def.aura ? def.aura.range + DATA.heroLevels.rangePerLevel * (lvl - 1) : 0);
+    if (drag.mode === "build") {
+      drag.ghost.position.set(p.tx + 0.5, 0.1, p.ty + 0.5);
+      view.showOverlay(p.tx + 0.5, p.ty + 0.5, buildRange(drag.type), game.canBuildAt(p.tx, p.ty), null, p);
+    } else {
+      var ok = game.inBounds(p.tx, p.ty) && !game.isBlocked(p.tx, p.ty) && !game.towerAt(p.tx, p.ty);
+      view.showOverlay(p.x, p.y, game.cat.def.guard, ok, null, null);
+    }
   });
 
   function endDrag(ev, cancelled) {
@@ -245,25 +326,27 @@
     drag = null;
     if (!d.started) {
       // 탭
-      if (d.mode === "move") selectHero(d.uid);
-      else if (game.canDeploy(d.heroId)) {
-        armed = armed === d.heroId ? null : d.heroId;
+      if (d.mode === "tower") select({ kind: "tower", uid: d.uid });
+      else if (d.mode === "cat") { if (selected && selected.kind === "cat" && d.fromCard) hidePanel(); else select({ kind: "cat" }); }
+      else if (game.canAfford(d.type)) {
+        armed = armed === d.type ? null : d.type;
         hidePanel();
-        if (armed) toast("놓을 칸을 누르세요");
-        view.hideOverlay();
+        if (armed) toast("지을 칸을 누르세요");
       } else toast("골드가 부족해요");
       updateHud();
       return;
     }
-    view.scene.remove(d.ghost);
+    if (d.ghost) view.scene.remove(d.ghost);
     view.hideOverlay();
-    var t = d.tile, ok = false;
+    var t = d.tile;
     if (!cancelled && t) {
-      if (d.mode === "new") { var nh = game.deploy(d.heroId, t.tx, t.ty); ok = !!nh; if (nh) selectHero(nh.uid); }
-      else { ok = game.move(d.uid, t.tx, t.ty); if (ok) selectHero(d.uid); }
+      if (d.mode === "build") {
+        var nt = game.build(d.type, t.tx, t.ty);
+        if (nt) select({ kind: "tower", uid: nt.uid }); else toast("여기엔 지을 수 없어요");
+      } else if (d.mode === "cat") {
+        if (game.moveCat(t.x, t.y)) select({ kind: "cat" }); else toast("고양이가 갈 수 없는 곳이에요");
+      }
     }
-    if (!ok && d.mode === "move") game.setLifted(d.uid, false);
-    if (!ok && !cancelled && t) toast("여기엔 놓을 수 없어요");
     updateHud();
   }
   window.addEventListener("pointerup", function (ev) { endDrag(ev, false); });
@@ -273,18 +356,18 @@
   window.addEventListener("keydown", function (ev) {
     if (!game) return;
     var k = ev.key;
-    var h = DATA.heroes.filter(function (x) { return x.key === k; })[0];
-    if (h) {
-      var dep = game.deployedOf(h.id);
-      if (dep) selectHero(dep.uid);
-      else if (game.canDeploy(h.id)) { armed = armed === h.id ? null : h.id; hidePanel(); updateHud(); }
+    var type = TYPES.filter(function (x) { return DATA.towers[x].key === k; })[0];
+    if (type) {
+      if (game.canAfford(type)) { armed = armed === type ? null : type; hidePanel(); updateHud(); }
+      else toast("골드가 부족해요");
       return;
     }
     if (k === " ") { ev.preventDefault(); startWave(); }
     else if (k === "p" || k === "P") togglePause();
     else if (k === "f" || k === "F") { speed = speed === 1 ? 2 : 1; updateHud(); }
-    else if (k === "u" || k === "U") { if (selected && game.upgrade(selected)) updateHud(); }
-    else if (k === "Escape") { armed = null; hidePanel(); view.hideOverlay(); updateHud(); }
+    else if (k === "c" || k === "C") select({ kind: "cat" });
+    else if (k === "u" || k === "U") { if (selected && selected.kind === "tower") { game.upgrade(selected.uid); updateHud(); } }
+    else if (k === "Escape") { armed = null; hidePanel(); updateHud(); }
   });
 
   // ---------- 디버그 / 로그 ----------
@@ -295,9 +378,10 @@
     if (a === "gold") game.gold += 500;
     if (a === "lives") game.lives += 10;
     if (a === "skip") {
-      game.enemies.forEach(function (e) { e.dead = true; });
+      game.enemies.forEach(function (e) { e.dead = true; e.blockedBy = null; });
+      game.units.forEach(function (u) { u.engaged = []; });
+      if (game.phase === "prep") game.startWave();
       game.spawnQueue = [];
-      if (game.phase === "prep") game.startWave(), game.spawnQueue = [];
     }
     if (a === "log") copyLog();
     updateHud();
@@ -307,14 +391,14 @@
     var text = game ? game.logText() : "";
     console.log(text);
     var done = function () { toast("로그를 복사했어요"); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
-    else fallback();
     function fallback() {
       var ta = document.createElement("textarea");
       ta.value = text; document.body.appendChild(ta); ta.select();
       try { document.execCommand("copy"); done(); } catch (e) { toast("복사 실패: 콘솔 확인"); }
       ta.remove();
     }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
   }
 
   // ---------- 이벤트 처리 ----------
@@ -322,6 +406,9 @@
     events.forEach(function (ev) {
       if (ev.type === "kill") floater(ev.enemy.x, ev.enemy.y, ev.enemy.flying ? 1.2 : 0.6, "+" + ev.gold);
       else if (ev.type === "leak") floater(ev.enemy.x, ev.enemy.y, 0.6, "-" + ev.enemy.lifeDamage, "#ff5252");
+      else if (ev.type === "ability") floater(ev.x, ev.y, 1.4, ev.name, "#ffffff");
+      else if (ev.type === "execute") floater(ev.enemy.x, ev.enemy.y, 1.0, "즉사", "#ce93d8");
+      else if (ev.type === "unitDeath" && ev.unit.kind === "cat") toast("고양이가 쓰러졌어요");
       else if (ev.type === "waveStart") toast("웨이브 " + ev.wave + (ev.wave === game.totalWaves() ? " · 보스!" : ""));
       else if (ev.type === "waveClear") toast("클리어 +" + ev.gold + "G");
       else if (ev.type === "earlyBonus") toast("일찍 부르기 +" + ev.gold + "G");
@@ -329,9 +416,8 @@
         var r = ev.result;
         setTimeout(function () {
           showStartScreen(r.win ? "승리! " + "★★★".slice(0, r.stars) + "☆☆☆".slice(r.stars) : "패배",
-            (r.win ? "남은 생명 " + game.lives + " · " : "웨이브 " + game.waveIndex + "에서 무너졌어요 · ") +
-            "재배치 " + game.moves + "회\n같은 맵을 다시 하거나 다른 맵을 골라요.", true);
-          $("ovRetry").textContent = "다시 하기";
+            (r.win ? "남은 생명 " + game.lives : "웨이브 " + game.waveIndex + "에서 무너졌어요") +
+            "\n같은 맵을 다시 하거나 다른 맵을 골라요.", "end");
         }, 600);
       }
     });
@@ -346,13 +432,13 @@
     if (game && !paused && !game.result) {
       acc += real * speed;
       while (acc >= STEP) { game.update(STEP); acc -= STEP; }
-      events = game.drainEvents();
-    } else if (game) events = game.drainEvents();
+    }
     if (game) {
+      events = game.drainEvents();
       handleEvents(events);
-      view.sync(game, real, events);
+      view.sync(game, paused ? 0 : real * speed, events);
       hudTimer += real;
-      if (hudTimer > 0.1 || events.length) { hudTimer = 0; updateHud(); }
+      if (hudTimer > 0.15 || events.length) { hudTimer = 0; updateHud(); }
     }
     view.render();
     requestAnimationFrame(frame);
@@ -366,12 +452,11 @@
   window.addEventListener("orientationchange", function () { setTimeout(layout, 200); });
   window.__td = { view: view, newGame: newGame, get paused() { return paused; } };
 
-  // 첫 화면: 맵 1을 미리 깔고 맵 선택 표시
   view.hudMargins = { top: $("topbar").offsetHeight, bottom: $("roster").offsetHeight };
   game = new TDSim.Game(DATA, currentMap);
   view.buildBoard(game);
   window.__td.game = game;
   updateHud();
-  showStartScreen("세모귀 디펜스", "세모귀 영웅을 원하는 칸에 투입해 마을을 지켜요.\n투입한 영웅은 언제든 끌어서 자유롭게 옮길 수 있어요(비용·대기 없음).\nPC: 드래그 또는 숫자키 1~5 · Space 웨이브 시작", false);
+  showStartScreen("타워 디펜스", "길 옆 풀밭에 타워를 지어 마을을 지켜요.\n타워는 3단계까지 올린 뒤 특화 타워로 전직해요.\n영웅 고양이는 언제든 끌어서 옮길 수 있어요.\nPC: 1~4 타워, C 고양이, Space 웨이브 시작", null);
   requestAnimationFrame(frame);
 })();
