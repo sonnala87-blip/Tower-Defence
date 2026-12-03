@@ -32,6 +32,12 @@
       "tower.magic": { file: null },
       "tower.magic.2": { file: null },
       "tower.magic.3": { file: null },
+      "tower.trap": { file: null },
+      "tower.trap.2": { file: null },
+      "tower.trap.3": { file: null },
+      "tower.support": { file: null },
+      "tower.support.2": { file: null },
+      "tower.support.3": { file: null },
       // 특화 타워: tower.special.<특화 ID>
       "tower.special.ranger": { file: null },
       "tower.special.musket": { file: null },
@@ -45,6 +51,16 @@
       "tower.special.earth": { file: null },
       "tower.special.light": { file: null },
       "tower.special.dark": { file: null },
+      "tower.special.spike": { file: null },
+      "tower.special.sticky": { file: null },
+      "tower.special.net": { file: null },
+      "tower.special.firework": { file: null },
+      "tower.special.cheese": { file: null },
+      "tower.special.cheer": { file: null },
+      "tower.special.watch": { file: null },
+      "tower.special.clinic": { file: null },
+      "tower.special.fish": { file: null },
+      "tower.special.starlight": { file: null },
 
       // 아군 유닛: unit.<종류> (병사 1~3단계는 없으면 unit.soldier 사용)
       "unit.cat": { file: "models/sample/cat_sample.glb", scale: 1.0 },   // 샘플 (블렌더 모델로 교체)
@@ -111,6 +127,8 @@
       "tower.barracks": null,
       "tower.cannon": null,
       "tower.magic": null,
+      "tower.trap": null,
+      "tower.support": null,
       "unit.cat": null
     }
   };

@@ -505,6 +505,42 @@
         g.userData.ring = ring;
       }
       topY = orb.position.y;
+    } else if (type === "trap") {
+      // 함정 타워: 낮은 덫 창고 + 덫을 던지는 작은 투석 팔
+      var shed = this.part(new THREE.BoxGeometry(0.6, 0.28 + level * 0.04, 0.56), 0xbcaaa4, 0.05);
+      shed.position.y = 0.14 + (0.28 + level * 0.04) / 2;
+      var lid = this.part(new THREE.BoxGeometry(0.66, 0.06, 0.62), sp ? accent : 0x6d4c41, 0.05);
+      lid.position.y = 0.14 + 0.28 + level * 0.04 + 0.03;
+      body.add(shed, lid);
+      var ty0 = 0.14 + 0.28 + level * 0.04 + 0.06;
+      var arm = this.part(new THREE.BoxGeometry(0.06, 0.06, 0.5), 0x5d4037, 0.12);
+      arm.position.set(0, 0.12, -0.05); arm.rotation.x = -0.6;
+      var cup2 = this.part(new THREE.SphereGeometry(0.09, 8, 6), sp ? accent : 0x9e9e9e, 0.08);
+      cup2.position.set(0, 0.26, 0.17);
+      head.add(arm, cup2);
+      // 앞쪽에 덫 견본 (특화마다 다른 모양)
+      var sample = this.makeTrapMesh(special, true);
+      sample.position.set(0.28, 0.14, 0.32); sample.scale.setScalar(0.6);
+      body.add(sample);
+      head.position.y = ty0;
+      topY = ty0 + 0.3;
+    } else if (type === "support") {
+      // 지원 타워: 둥근 단 + 깃대 + 큰 깃발 + 빛나는 고리
+      var dais = this.part(new THREE.CylinderGeometry(0.34, 0.38, 0.18 + level * 0.03, 10), 0xffe0b2, 0.05);
+      dais.position.y = 0.14 + (0.18 + level * 0.03) / 2;
+      var mast = this.part(new THREE.CylinderGeometry(0.03, 0.035, 0.85 + level * 0.06, 6), 0x795548, 0.15);
+      mast.position.y = 0.14 + 0.18 + (0.85 + level * 0.06) / 2;
+      var banner = this.part(new THREE.BoxGeometry(0.34, 0.24, 0.02), sp ? accent : 0xffb300, 0.08);
+      banner.position.set(0.18, 0.14 + 0.18 + 0.85 + level * 0.06 - 0.16, 0);
+      var knob = this.part(new THREE.SphereGeometry(0.06, 8, 6), 0xffd54f, 0.1);
+      knob.position.y = 0.14 + 0.18 + 0.85 + level * 0.06 + 0.03;
+      body.add(dais, mast, banner, knob);
+      g.userData.flag = banner;
+      var halo = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.025, 4, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(sp ? accent : "#ffd54f"), transparent: true, opacity: 0.8 }));
+      halo.rotation.x = Math.PI / 2; halo.position.y = 0.2;
+      body.add(halo);
+      g.userData.halo = halo;
+      topY = knob.position.y;
     }
     body.add(head);
     g.add(body);
@@ -516,6 +552,48 @@
     // 단계 표시 (별)
     this.addPips(g, special ? 3 : level, special ? accent : 0xffd54f);
     g.userData.isTower = true;
+    return g;
+  };
+
+  // 길 위의 덫 하나 (특화마다 모양이 다름). preview = 타워 앞 견본
+  var TRAP_COLOR = { spike: 0x8d6e63, sticky: 0xc0ca33, net: 0x4db6ac, firework: 0xff7043, cheese: 0xffd54f };
+  View.prototype.makeTrapMesh = function (special, preview) {
+    var g = new THREE.Group(), c = TRAP_COLOR[special] || 0x9e9e9e;
+    if (special === "spike") {
+      var pad = this.part(new THREE.CylinderGeometry(0.22, 0.24, 0.04, 8), 0x6d4c41, 0.04); pad.position.y = 0.02; g.add(pad);
+      for (var i = 0; i < 5; i++) {
+        var sp = this.part(new THREE.ConeGeometry(0.045, 0.16, 4), 0xeceff1, 0.1), a = i / 5 * Math.PI * 2;
+        sp.position.set(Math.cos(a) * 0.11, 0.1, Math.sin(a) * 0.11); g.add(sp);
+      }
+    } else if (special === "sticky") {
+      var blob = this.part(new THREE.SphereGeometry(0.22, 10, 6), c, 0.05); blob.scale.y = 0.25; blob.position.y = 0.03; g.add(blob);
+      var drop = this.part(new THREE.SphereGeometry(0.06, 8, 6), 0xf0f4c3, 0.08); drop.position.set(0.06, 0.07, -0.04); g.add(drop);
+    } else if (special === "net") {
+      var ring = this.part(new THREE.TorusGeometry(0.2, 0.025, 4, 14), 0x00897b, 0.12); ring.rotation.x = Math.PI / 2; ring.position.y = 0.03; g.add(ring);
+      for (var j = -1; j <= 1; j++) {
+        var bar = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.012, 0.015), this.mat(c)); bar.position.set(0, 0.035, j * 0.1); g.add(bar);
+        var bar2 = bar.clone(); bar2.rotation.y = Math.PI / 2; bar2.position.set(j * 0.1, 0.035, 0); g.add(bar2);
+      }
+    } else if (special === "firework") {
+      for (var k = 0; k < 3; k++) {
+        var tube = this.part(new THREE.CylinderGeometry(0.05, 0.05, 0.2, 8), k === 1 ? 0xffeb3b : c, 0.08), ka = k / 3 * Math.PI * 2;
+        tube.position.set(Math.cos(ka) * 0.07, 0.1, Math.sin(ka) * 0.07); g.add(tube);
+      }
+      var fuse = this.part(new THREE.CylinderGeometry(0.01, 0.01, 0.12, 4), 0x212121, 0.2); fuse.position.y = 0.25; fuse.rotation.z = 0.4; g.add(fuse);
+    } else if (special === "cheese") {
+      var wedge = this.part(new THREE.CylinderGeometry(0.2, 0.2, 0.14, 3), c, 0.06); wedge.position.y = 0.07; g.add(wedge);
+      [[0.05, 0.12, 0.02], [-0.06, 0.1, -0.05]].forEach(function (h) {
+        var hole = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), new THREE.MeshBasicMaterial({ color: 0xf9a825 })); hole.position.set(h[0], h[1], h[2]); g.add(hole);
+      });
+    } else {
+      // 기본 덫: 톱니 달린 집게
+      var jaw = this.part(new THREE.TorusGeometry(0.17, 0.03, 4, 12), 0x9e9e9e, 0.12); jaw.rotation.x = Math.PI / 2; jaw.position.y = 0.03; g.add(jaw);
+      for (var n = 0; n < 6; n++) {
+        var tooth = this.part(new THREE.ConeGeometry(0.03, 0.08, 3), 0xcfd8dc, 0.1), na = n / 6 * Math.PI * 2;
+        tooth.position.set(Math.cos(na) * 0.17, 0.07, Math.sin(na) * 0.17); g.add(tooth);
+      }
+      var plate = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.02, 8), this.mat(0xffca28)); plate.position.y = 0.03; g.add(plate);
+    }
     return g;
   };
 
@@ -980,7 +1058,11 @@
         case "unitAttack": if (!(game.duel && ev.unit === game.cat)) act(self.unitMeshes[ev.unit.uid], "attack"); break;
         case "enemyAttack": act(self.enemyMeshes[ev.enemy.uid], "attack"); break;
         case "duelStart": self.bossHeight = null; break;
-        case "duelTelegraph": m = self.enemyMeshes[ev.boss.uid]; if (m && m.userData.anim) m.userData.anim.trigger(ev.attack.id === "wave" ? "skill" : "attack"); break;
+        case "duelTelegraph":
+          if (!ev.first) break;
+          m = self.enemyMeshes[ev.boss.uid];
+          if (m && m.userData.anim) m.userData.anim.trigger(ev.attack.id === "rockrain" || ev.attack.id === "dash" ? "skill" : "attack");
+          break;
         case "duelImpact":
           act(self.enemyMeshes[ev.boss.uid], "slam", true);
           self.ring(ev.attack.x, ev.attack.y, ev.attack.r, ev.hit ? 0xff5252 : 0xffffff, 0.4);
@@ -1000,10 +1082,29 @@
         case "duelSkill":
           act(self.unitMeshes[game.cat.uid], "skill", true);
           if (ev.id === "spin") { if (!self.spriteFx("fx.shockwave", ev.x, ev.y, null, ev.r * 2)) self.ring(ev.x, ev.y, ev.r, 0xffe082, 0.35, 0.3); }
-          else if (ev.id === "dash") self.ring(ev.x, ev.y, 0.45, 0xffffff, 0.3);
+          else if (ev.id === "dash") { self.ring(ev.x, ev.y, 0.45, 0x90caf9, 0.3); self.burst(ev.x, ev.y, 0x90caf9, 0.4, 0.6); }
+          else if (ev.id === "charge") { self.ring(ev.x, ev.y, 0.5, 0xffe082, 0.3); self.burst(ev.x, ev.y, 0xffffff, 0.3, 0.6); }
           else if (!self.spriteFx("fx.heal", ev.x, ev.y, 0.5, 1.4)) { self.ring(ev.x, ev.y, ev.r, 0x76ff03, 0.6); self.burst(ev.x, ev.y, 0x76ff03, 0.5, 0.8); }
           break;
         case "zone": break;
+        case "trap":
+          act(self.towerMeshes[ev.tower.uid], "attack");
+          var TC = { spike: 0xeceff1, sticky: 0xc0ca33, net: 0x4db6ac, firework: 0xff7043, cheese: 0xffd54f }[ev.special] || 0xbdbdbd;
+          self.burst(ev.x, ev.y, TC, 0.2, ev.special === "firework" ? 1.0 : 0.5);
+          break;
+        case "traps": break;
+        case "duelDashHit":
+          self.burst(ev.x, ev.y, ev.kind === "dash" ? 0x90caf9 : 0xffe082, 0.5, 0.8);
+          self.shake = Math.max(self.shake, ev.boss ? 0.45 : 0.2);
+          break;
+        case "duelRoar":
+          m = self.enemyMeshes[ev.boss.uid]; act(m, "skill", true);
+          self.ring(ev.boss.x, ev.boss.y, 2.2, 0xff5252, 0.7, 0.2); self.shake = 1;
+          break;
+        case "duelCheese":
+          if (ev.phase === "start") self.burst(ev.boss.x, ev.boss.y, 0xffd54f, 0.9, 0.9);
+          else if (ev.phase === "eat") { if (!self.spriteFx("fx.heal", ev.boss.x, ev.boss.y, 0.8, 1.6)) self.burst(ev.boss.x, ev.boss.y, 0x76ff03, 0.8, 1.2); }
+          break;
         case "beam":
           tw = self.towerMeshes[ev.tower.uid];
           var top = tw ? tw.userData.topY : 1;
@@ -1028,6 +1129,15 @@
             case "barrage": break;
             case "blackhole": break;
             case "headshot": break;
+            case "spikeField": case "chainPop": self.ring(ev.x, ev.y, ev.r, 0xff7043, 0.5); break;
+            case "stickyBomb": self.disc(ev.x, ev.y, ev.r, 0xc0ca33, 2, 0.4); self.ring(ev.x, ev.y, ev.r, 0xdce775, 0.5); break;
+            case "skyNet": self.ring(ev.x, ev.y, ev.r, 0x4db6ac, 0.7, 1.0); break;
+            case "cheeseFeast": self.disc(ev.x, ev.y, ev.r, 0xffd54f, 3, 0.3); self.burst(ev.x, ev.y, 0xffd54f, 0.3, 1.4); break;
+            case "bigCheer": self.ring(ev.x, ev.y, ev.r, 0xef5350, 0.6, 0.5); self.burst(ev.x, ev.y, 0xffcdd2, 1.0, 1.0); break;
+            case "flare": self.pillar(ev.x, ev.y, 0xfff9c4, 0.2, 0.6); self.disc(ev.x, ev.y, ev.r, 0xfff59d, 1.0, 0.25); break;
+            case "churu": self.ring(ev.x, ev.y, ev.r, 0x76ff03, 0.6); break;
+            case "jackpot": self.burst(ev.x, ev.y, 0xffd700, 1.0, 1.6); self.ring(ev.x, ev.y, ev.r, 0xffd700, 0.8); break;
+            case "resonance": self.ring(ev.x, ev.y, ev.r, 0xb39ddb, 0.8, 0.3); self.pillar(ev.x, ev.y, 0xd1c4e9, 0.25, 0.6); break;
           }
           break;
       }
@@ -1056,6 +1166,29 @@
       if (m.userData.orb) { m.userData.orb.rotation.y += dt * 1.5; m.userData.orb.position.y += Math.sin(t * 3) * 0.002; }
       if (m.userData.ring) m.userData.ring.rotation.z += dt * 2;
       if (m.userData.flag) m.userData.flag.rotation.y = Math.sin(t * 4) * 0.3;
+      if (m.userData.halo) {
+        var hasted = tw.hasteUntil > game.time;
+        m.userData.halo.rotation.z += dt * (hasted ? 6 : 1.2);
+        m.userData.halo.scale.setScalar(1 + Math.sin(t * (hasted ? 12 : 3)) * (hasted ? 0.25 : 0.06));
+      }
+      // 함정 타워: 길 위의 덫 (장전 중이면 납작하고 흐리게)
+      if (tw.type === "trap") {
+        var tk = tw.trapKey + ":" + tw.traps.length;
+        if (m.userData.trapKey !== tk) {
+          if (m.userData.trapGroup) m.remove(m.userData.trapGroup);
+          var tg = new THREE.Group();
+          tw.traps.forEach(function (tr) { var tm = self.makeTrapMesh(tw.special, false); tm.position.set(tr.x - tw.x, 0.01, tr.y - tw.y); tg.add(tm); });
+          m.add(tg);
+          m.userData.trapGroup = tg; m.userData.trapKey = tk;
+        }
+        tw.traps.forEach(function (tr, i) {
+          var tm = m.userData.trapGroup.children[i];
+          if (!tm) return;
+          var ready = tr.readyAt <= game.time;
+          var sy = ready ? 1 : 0.35 + 0.4 * Math.max(0, 1 - (tr.readyAt - game.time) / 3);
+          tm.scale.set(1, tm.scale.y + (sy - tm.scale.y) * Math.min(1, dt * 10), 1);
+        });
+      }
     });
     Object.keys(this.towerMeshes).forEach(function (k) {
       if (!alive[k]) { self.scene.remove(self.towerMeshes[k]); delete self.towerMeshes[k]; }
@@ -1083,9 +1216,7 @@
         } else self.pose(m, dt, { walking: u.walking, facing: u.facing || 0, time: t });
         self.checkHit(m, u.hp, dt);
       }
-      // 보스전 무적(구르기) 중 깜빡임
-      if (u === game.cat && game.duel) body.visible = !(game.duel.invulnUntil > game.duel.t && Math.floor(t * 20) % 2);
-      else body.visible = true;
+      body.visible = true;
       self.setHp(m, u.hp / u.maxHp, u.kind === "rock" || u.kind === "cat");
       if (u === game.cat && game.duel) m.userData.hp.bg.visible = m.userData.hp.fg.visible = false; // 보스전: 화면 위 체력바 사용
     });
@@ -1127,7 +1258,8 @@
       var stag = !!(duelBoss && game.duel.staggerUntil > game.duel.t);
       m.userData.stun.visible = (stunned && !frozen) || stag;
       if (m.userData.stun.visible) m.userData.stun.rotation.z += dt * 6;
-      var status = frozen ? 0xe1f5fe : e.burnUntil > gt ? 0xff8a65 : e.vulnUntil > gt ? 0xba68c8 : e.exposeUntil > gt || stag ? 0xfff176 : windup > 0.05 ? 0xff1744 : null;
+      var status = frozen ? 0xe1f5fe : e.burnUntil > gt ? 0xff8a65 : e.vulnUntil > gt ? 0xba68c8 : e.exposeUntil > gt || stag ? 0xfff176 : windup > 0.05 ? 0xff1744 :
+        e.eatingUntil > gt ? 0xffe082 : e.def.flying && !e.flying ? 0x80cbc4 : e.markUntil > gt ? 0xfff9c4 : e.slowUntil > gt && e.slowAmt >= 0.5 ? 0xdce775 : null;
       if (an) {
         an.setState(moving ? "walk" : "idle");
         m.userData.tint0 = status;
@@ -1153,7 +1285,7 @@
     game.zones.forEach(function (z) {
       alive[z.uid] = true;
       var m = self.zoneMeshes[z.uid];
-      if (!m && self.assets && self.assets.hasFx(z.kind === "fire" ? "fx.fireZone" : "fx.blackhole")) {
+      if (!m && (z.kind === "fire" || z.kind === "hole") && self.assets && self.assets.hasFx(z.kind === "fire" ? "fx.fireZone" : "fx.blackhole")) {
         var zf = self.assets.makeFx(z.kind === "fire" ? "fx.fireZone" : "fx.blackhole");
         m = new THREE.Group();
         zf.object.scale.set(z.r * 2, zf.ground ? 1 : z.r * 2, z.r * 2);
@@ -1169,10 +1301,17 @@
       if (!m) {
         m = new THREE.Group();
         var disc = new THREE.Mesh(new THREE.CircleGeometry(z.r, 28).rotateX(-Math.PI / 2),
-          new THREE.MeshBasicMaterial({ color: z.kind === "fire" ? 0xff7043 : 0x311b92, transparent: true, opacity: 0.45, depthWrite: false }));
+          new THREE.MeshBasicMaterial({ color: z.kind === "fire" ? 0xff7043 : z.kind === "spike" ? 0x6d4c41 : 0x311b92, transparent: true, opacity: 0.45, depthWrite: false }));
         disc.position.y = 0.05;
         m.add(disc);
-        if (z.kind === "fire") {
+        if (z.kind === "spike") {
+          for (var si = 0; si < 9; si++) {
+            var sa = si / 9 * Math.PI * 2, sr = z.r * (si % 3 === 0 ? 0.15 : 0.6);
+            var spk = new THREE.Mesh(self.spikeGeo || (self.spikeGeo = new THREE.ConeGeometry(0.06, 0.3, 4)), new THREE.MeshBasicMaterial({ color: 0xeceff1 }));
+            spk.position.set(Math.cos(sa) * sr, 0.15, Math.sin(sa) * sr);
+            m.add(spk);
+          }
+        } else if (z.kind === "fire") {
           for (var i = 0; i < 7; i++) {
             var a = i / 7 * Math.PI * 2, rr = z.r * (0.25 + (i % 3) * 0.25);
             var f = new THREE.Mesh(self.flameGeo || (self.flameGeo = new THREE.ConeGeometry(0.1, 0.35, 4)), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffab00 : 0xff3d00 }));
@@ -1190,7 +1329,10 @@
         self.zoneMeshes[z.uid] = m;
         self.scene.add(m);
       }
-      m.children.forEach(function (c, i) { if (i > 0 && z.kind === "fire") c.scale.y = 0.7 + Math.abs(Math.sin(t * 10 + i)) * 0.6; });
+      m.children.forEach(function (c, i) {
+        if (i > 0 && z.kind === "fire") c.scale.y = 0.7 + Math.abs(Math.sin(t * 10 + i)) * 0.6;
+        if (i > 0 && z.kind === "spike") c.scale.y = 0.5 + Math.abs(Math.sin(t * 7 + i * 1.7)) * 0.8;
+      });
       if (z.kind === "hole") m.rotation.y += dt * 4;
     });
     Object.keys(this.zoneMeshes).forEach(function (k) {

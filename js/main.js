@@ -163,14 +163,29 @@
       if (u.splash) parts.push("광역 공격");
       if (u.selfHeal) parts.push("체력 50% 아래에서 자가 치유");
       parts.push("쓰러지면 " + DATA.towers.barracks.respawn + "초 뒤 다시 나옴");
+    } else if (t.type === "trap") {
+      parts.push(statLine("덫", s.traps + "개") + " · " + statLine("피해", Math.round(s.damage)) + " · " + statLine("장전", s.rearm + "초") + " · " + statLine("사거리", s.range));
+      parts.push(s.stop ? "밟은 적 " + s.stop + "초 멈춤" + (s.catchAir ? " · 공중 적도 걸림" : " · 지상만") : (s.catchAir ? "공중 적도 걸림" : "지상 적만 밟음"));
+    } else if (t.type === "support") {
+      parts.push(statLine("반경", s.range + "칸") + " · 주변 타워 " + statLine("공격 속도", "+" + Math.round(s.atkSpeed * 100) + "%") + " · 병사·영웅 " + statLine("방어", "+" + s.unitArmor));
+      parts.push("직접 공격하지 않아요. 같은 강화는 가장 센 것 하나만 적용");
     } else {
       parts.push(statLine("피해", Math.round(s.damage)) + " · " + statLine("간격", s.interval + "s") + " · " + statLine("사거리", s.range));
       parts.push((s.dmgType === "magic" ? "방어력 무시" : "물리 피해") + (s.air ? " · 공중 공격" : " · 지상만"));
+      var au = s.aura;
+      if (au && (au.atkSpeed || au.dmg || au.star || au.range)) {
+        var bits = [];
+        if (au.atkSpeed) bits.push("공속 +" + Math.round(au.atkSpeed * 100) + "%");
+        if (au.haste) bits.push("큰 함성 2배");
+        if (au.dmg + au.star) bits.push("피해 +" + Math.round((au.dmg + au.star) * 100) + "%");
+        if (au.range) bits.push("사거리 +" + Math.round(au.range * 100) + "%");
+        parts.push('<span class="abil">지원 받는 중</span> ' + bits.join(" · "));
+      }
     }
     if (t.special) parts.push(esc(DATA.specials[t.special].desc));
     if (s.ability) {
-      var cd = t.abilityCd > 0 ? " (" + Math.ceil(t.abilityCd) + "초)" : " (준비됨)";
-      parts.push('<span class="abil">★ ' + esc(s.ability.name) + cd + "</span> " + esc(s.ability.desc) + ", " + s.ability.cooldown + "초마다");
+      var cd = s.ability.perWave ? (t.blessWave === game.waveIndex && game.waveIndex ? " (이번 웨이브 사용함)" : " (준비됨)") : t.abilityCd > 0 ? " (" + Math.ceil(t.abilityCd) + "초)" : " (준비됨)";
+      parts.push('<span class="abil">★ ' + esc(s.ability.name) + cd + "</span> " + esc(s.ability.desc) + (s.ability.perWave ? "" : ", " + s.ability.cooldown + "초마다"));
     }
     return parts.join("<br>");
   }
@@ -214,7 +229,7 @@
       }
       html += '<button data-act="sell" class="sell">철거 +' + game.sellValue(t) + "G</button>";
       $("pBtns").innerHTML = html;
-      $("pTip").textContent = t.type === "barracks" ? "병사는 가까운 길목에 모여 적을 막아요" : "";
+      $("pTip").textContent = t.type === "barracks" ? "병사는 가까운 길목에 모여 적을 막아요" : t.type === "trap" ? "덫은 사거리 안 길 위에 저절로 깔려요" : t.type === "support" ? "반경 안에 타워를 모아 지으면 좋아요" : "";
     }
     // 골드에 따라 버튼 활성화
     Array.prototype.forEach.call($("pBtns").querySelectorAll("button"), function (b) {
@@ -420,7 +435,7 @@
 
   // ---------- 보스전 (영웅 고양이 직접 조작) ----------
   // 이동: 화면 아무 곳이나 눌러 끌기(가상 조이스틱) 또는 WASD·방향키. 방향은 카메라 기준.
-  // 스킬: Q 회전 베기, E·Space 구르기, R 함성, 1~4 주변 타워 능력
+  // 스킬 (레온의 1편 기술): Q 회전 베기, E 돌진 베기, R 전투의 함성, Space 방패 돌진, 1~4 주변 타워 능력
   var DUEL = DATA.duel;
   var SKILL_IDS = DUEL ? Object.keys(DUEL.skills) : [];
   var keys = {};
@@ -447,7 +462,7 @@
       '</b><span class="dcombo"></span><span class="dcd"></span></button>';
     SKILL_IDS.forEach(function (id) {
       var sk = DUEL.skills[id];
-      html += '<button class="dskill" data-skill="' + id + '" title="' + esc(sk.desc) + '"><span class="dk">' + esc(sk.key) + (id === "dash" ? "·Space" : "") +
+      html += '<button class="dskill" data-skill="' + id + '" title="' + esc(sk.desc) + '"><span class="dk">' + esc(sk.key) + "" +
         '</span><b>' + esc(sk.name) + '</b><span class="dcd"></span></button>';
     });
     $("dSkills").innerHTML = html;
@@ -595,9 +610,13 @@
         var msg = { win: "보스를 물리쳤어요!", timeout: "시간 종료! 보스가 다시 움직여요", catDown: "고양이가 쓰러졌어요" }[ev.reason];
         if (msg) toast(msg);
       }
-      else if (ev.type === "duelImpact" && ev.hit) floater(game.cat.x, game.cat.y, 0.9, "-" + Math.max(1, ev.attack.damage - game.cat.def.armor), "#ff5252");
-      else if (ev.type === "duelImpact" && ev.stagger) floater(ev.boss.x, ev.boss.y, 1.6, "빈틈!", "#fff176");
-      else if (ev.type === "duelTelegraph") floater(ev.boss.x, ev.boss.y, 1.8, ev.attack.name, "#ff8a80");
+      else if (ev.type === "duelImpact" && ev.hit) floater(game.cat.x, game.cat.y, 0.9, (ev.guard ? "막음 -" : "-") + Math.round(ev.dmg), ev.guard ? "#90caf9" : "#ff5252");
+      else if (ev.type === "duelImpact" && ev.stagger) floater(ev.boss.x, ev.boss.y, 1.6, "약점!", "#fff176");
+      else if (ev.type === "duelTelegraph" && ev.first) floater(ev.boss.x, ev.boss.y, 1.8, ev.attack.name, "#ff8a80");
+      else if (ev.type === "duelRoar") { floater(ev.boss.x, ev.boss.y, 2.0, ev.name + "!", "#ff5252"); toast("구르박이 화났어요! 부하가 몰려와요"); }
+      else if (ev.type === "duelCheese") floater(ev.boss.x, ev.boss.y, 1.8, ev.phase === "start" ? ev.name + "…" : ev.phase === "eat" ? "냠냠 회복" : "치즈를 놓쳤어요!", ev.phase === "stopped" ? "#fff176" : "#ffd54f");
+      else if (ev.type === "duelSkill") floater(ev.x, ev.y, 1.3, ev.name, "#ffe082");
+      else if (ev.type === "fishGold") toast("생선 가게 +" + ev.gold + "G");
       else if (ev.type === "earlyBonus") toast("일찍 부르기 +" + ev.gold + "G");
       else if (ev.type === "end") {
         var r = ev.result;
@@ -640,7 +659,7 @@
   }
   window.addEventListener("resize", layout);
   window.addEventListener("orientationchange", function () { setTimeout(layout, 200); });
-  window.__td = { view: view, newGame: newGame, get paused() { return paused; } };
+  window.__td = { view: view, newGame: newGame, select: function (x) { select(x); }, get paused() { return paused; } };
 
   view.hudMargins = { top: $("topbar").offsetHeight, bottom: $("roster").offsetHeight };
   game = new TDSim.Game(DATA, currentMap);
@@ -648,7 +667,7 @@
   view.buildBoard(game);
   window.__td.game = game;
   updateHud();
-  var INTRO = "길 옆 풀밭에 타워를 지어 마을을 지켜요.\n타워는 3단계까지 올린 뒤 특화 타워로 전직해요.\n영웅 고양이는 언제든 끌어서 옮길 수 있어요.\n보스가 고양이와 마주치면 보스전! 고양이를 직접 조작해요.\nPC: 1~4 타워, C 고양이, Space 웨이브 시작";
+  var INTRO = "길 옆 풀밭에 타워를 지어 마을을 지켜요.\n타워는 3단계까지 올린 뒤 특화 타워로 전직해요.\n영웅 고양이는 언제든 끌어서 옮길 수 있어요.\n보스가 고양이와 마주치면 보스전! 고양이를 직접 조작해요.\nPC: 1~6 타워, C 고양이, Space 웨이브 시작";
 
   // 블렌더 에셋 불러오기 (assets/manifest.js). 없거나 실패한 것은 도형 모델로 대체
   var assets = window.TDAssets && window.ASSET_MANIFEST ? new TDAssets(window.ASSET_MANIFEST) : null;

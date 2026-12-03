@@ -63,6 +63,28 @@
           { "cost": 110, "damage": 36, "interval": 1.35, "range": 3.2 }
         ],
         "specials": ["fire", "water", "earth", "light", "dark"]
+      },
+      "trap": {
+        "name": "함정 타워", "color": "#a1887f", "key": "5",
+        "desc": "사거리 안 길 위에 덫을 깔아요. 밟은 적은 잠깐 멈추고 피해를 입어요. 공중 적은 밟지 않아요. 길목에 두세요.",
+        "trap": true, "air": false, "dmgType": "physical", "trapRadius": 0.4,
+        "levels": [
+          { "cost": 90, "damage": 20, "range": 2.5, "traps": 2, "stop": 0.5, "rearm": 4 },
+          { "cost": 60, "damage": 30, "range": 2.5, "traps": 3, "stop": 0.6, "rearm": 4 },
+          { "cost": 90, "damage": 45, "range": 2.5, "traps": 4, "stop": 0.8, "rearm": 3 }
+        ],
+        "specials": ["spike", "sticky", "net", "firework", "cheese"]
+      },
+      "support": {
+        "name": "지원 타워", "color": "#ffb300", "key": "6",
+        "desc": "직접 공격하지 않고 반경 2칸 안 타워의 공격 속도와 병사·영웅의 방어력을 올려요. 같은 강화는 가장 센 것 하나만 적용돼요.",
+        "support": true,
+        "levels": [
+          { "cost": 120, "range": 2.0, "atkSpeed": 0.08, "unitArmor": 1 },
+          { "cost": 80,  "range": 2.0, "atkSpeed": 0.12, "unitArmor": 2 },
+          { "cost": 110, "range": 2.0, "atkSpeed": 0.16, "unitArmor": 3 }
+        ],
+        "specials": ["cheer", "watch", "clinic", "fish", "starlight"]
       }
     },
 
@@ -123,7 +145,56 @@
         "desc": "저주: 3초간 이동 -25%, 받는 피해 +20%. 체력 12% 이하 적(보스 제외) 즉사.",
         "damage": 28, "interval": 1.5, "range": 3.2, "projectile": "curse", "curse": { "slow": 0.25, "vuln": 0.2, "duration": 3 }, "execute": 0.12,
         "ability": { "id": "blackhole", "name": "블랙홀", "cooldown": 18, "radius": 1.5, "duration": 2.5, "dps": 30,
-          "desc": "반경 1.5칸 적을 빨아들여 2.5초간 붙잡고 초당 30 피해" } }
+          "desc": "반경 1.5칸 적을 빨아들여 2.5초간 붙잡고 초당 30 피해" } },
+
+      // 함정 특화: 덫 4개, 3초마다 다시 장전. ★ 이름은 타워 고유 기술 (기획서)
+      "spike": { "base": "trap", "name": "가시 덫", "cost": 230, "color": "#8d6e63",
+        "desc": "밟으면 가시가 솟아 주변 적까지 60 피해 + 4초간 방어력 -3.",
+        "damage": 60, "range": 2.6, "traps": 4, "stop": 0.3, "rearm": 3, "trapRadius": 0.6, "multi": true, "armorShred": 3, "shredDuration": 4,
+        "ability": { "id": "spikeField", "name": "가시 밭", "cooldown": 14, "spots": 3, "radius": 0.6, "duration": 6, "dps": 25,
+          "desc": "사거리 안 길 3곳에 6초간 가시가 솟아 초당 25 피해" } },
+      "sticky": { "base": "trap", "name": "끈끈이 덫", "cost": 230, "color": "#c0ca33",
+        "desc": "밟은 적 3초간 이동 -60%. 작은 적(생쥐, 바퀴벌레)은 1.5초 제자리.",
+        "damage": 15, "range": 2.6, "traps": 4, "stop": 0, "rearm": 3, "slow": { "amount": 0.6, "duration": 3 }, "root": { "types": ["grunt", "swarm"], "duration": 1.5 },
+        "ability": { "id": "stickyBomb", "name": "끈끈이 폭탄", "cooldown": 15, "radius": 2.0, "stun": 2,
+          "desc": "반경 2칸에 끈끈이를 뿌려 주변 적 전부 2초 묶음" } },
+      "net": { "base": "trap", "name": "그물 덫", "cost": 230, "color": "#4db6ac",
+        "desc": "공중 적도 걸려요. 걸린 공중 적은 3초간 땅에 떨어져 포탄·병사에게 맞아요.",
+        "damage": 25, "range": 2.6, "traps": 4, "stop": 0.6, "rearm": 3, "catchAir": true, "ground": 3,
+        "ability": { "id": "skyNet", "name": "하늘 그물", "cooldown": 16, "ground": 4,
+          "desc": "사거리 안 공중 적 전체를 4초간 땅으로 떨어뜨림" } },
+      "firework": { "base": "trap", "name": "폭죽 덫", "cost": 230, "color": "#ff7043",
+        "desc": "밟으면 터져 반경 1칸에 70 피해 + 작은 적을 0.5칸 뒤로 튕겨냄.",
+        "damage": 70, "range": 2.6, "traps": 4, "stop": 0, "rearm": 3, "splash": 1.0, "knock": 0.5,
+        "ability": { "id": "chainPop", "name": "연쇄 폭죽", "cooldown": 15,
+          "desc": "깔린 덫이 모두 한꺼번에 터지고 곧바로 다시 장전" } },
+      "cheese": { "base": "trap", "name": "치즈 미끼 덫", "cost": 230, "color": "#ffd54f",
+        "desc": "쥐 제국 적이 밟으면 2초간 치즈를 갉아먹으며 멈춰요. 쥐가 아닌 적에게는 약한 피해만.",
+        "damage": 10, "range": 2.6, "traps": 4, "stop": 0, "rearm": 3, "ratStop": 2, "ratDamage": 30,
+        "ability": { "id": "cheeseFeast", "name": "치즈 잔치", "cooldown": 18, "radius": 2.0, "hold": 3, "bossHold": 1,
+          "desc": "길에 큰 치즈를 두어 반경 2칸 쥐를 3초간 모아 붙잡음 (보스는 1초)" } },
+
+      // 지원 특화: 3단계 강화(공속 +16%, 방어 +3)는 그대로. ★ 이름은 타워 고유 기술 (기획서)
+      "cheer": { "base": "support", "name": "응원단", "cost": 260, "color": "#ef5350",
+        "desc": "주변 타워 피해 +20%.", "range": 2.0, "atkSpeed": 0.16, "unitArmor": 3, "dmgBonus": 0.2,
+        "ability": { "id": "bigCheer", "name": "큰 함성", "cooldown": 16, "duration": 5,
+          "desc": "5초간 주변 타워 공격 속도 2배" } },
+      "watch": { "base": "support", "name": "망루", "cost": 260, "color": "#5c6bc0",
+        "desc": "주변 타워 사거리 +20%. 반경 3칸까지 내다봐요.", "range": 2.0, "atkSpeed": 0.16, "unitArmor": 3, "rangeBonus": 0.2, "sight": 3,
+        "ability": { "id": "flare", "name": "조명탄", "cooldown": 14, "duration": 6, "vuln": 0.2,
+          "desc": "6초간 반경 3칸 안 적이 받는 피해 +20%" } },
+      "clinic": { "base": "support", "name": "치료소", "cost": 260, "color": "#66bb6a",
+        "desc": "주변 병사·영웅 초당 체력 8 회복, 병영 부활 시간 -50%.", "range": 2.0, "atkSpeed": 0.16, "unitArmor": 3, "unitRegen": 8, "respawnCut": 0.5,
+        "ability": { "id": "churu", "name": "츄르 나눔", "cooldown": 18, "shield": 50, "shieldTime": 4,
+          "desc": "주변 아군 체력 전부 회복 + 4초 보호막 50" } },
+      "fish": { "base": "support", "name": "생선 가게", "cost": 260, "color": "#29b6f6",
+        "desc": "반경 안에서 처치한 적 골드 +25%, 웨이브 시작마다 골드 +15.", "range": 2.0, "atkSpeed": 0.16, "unitArmor": 3, "goldBonus": 0.25, "waveGold": 15,
+        "ability": { "id": "jackpot", "name": "대박 한 판", "cooldown": 0, "perWave": true, "duration": 10, "goldMult": 2,
+          "desc": "웨이브마다 한 번, 10초간 처치 골드 2배" } },
+      "starlight": { "base": "support", "name": "별빛 나눔탑", "cost": 260, "color": "#b39ddb",
+        "desc": "반경 안 타워 하나마다 각 타워 피해 +5% (최대 +30%). 마법 타워 ★ 재사용 -25%.", "range": 2.0, "atkSpeed": 0.16, "unitArmor": 3, "starDmg": 0.05, "starMax": 0.3, "magicCdr": 0.25,
+        "ability": { "id": "resonance", "name": "별빛 공명", "cooldown": 20,
+          "desc": "주변 타워들의 ★ 기술을 즉시 다시 쓸 수 있게 충전" } }
     },
 
     // 아군 유닛 (적이 공격할 수 있는 대상). cap = 동시에 막는 적 수
@@ -131,11 +202,11 @@
       "soldier1":  { "name": "병사",   "hp": 60,  "armor": 2, "damage": 6,  "interval": 1.0, "range": 0.45, "cap": 1, "speed": 2.0, "color": "#90a4ae" },
       "soldier2":  { "name": "병사",   "hp": 90,  "armor": 3, "damage": 9,  "interval": 1.0, "range": 0.45, "cap": 1, "speed": 2.0, "color": "#78909c" },
       "soldier3":  { "name": "정예병", "hp": 130, "armor": 4, "damage": 12, "interval": 1.0, "range": 0.45, "cap": 1, "speed": 2.0, "color": "#546e7a" },
-      "archer":    { "name": "궁수",   "hp": 80,  "armor": 1, "damage": 22, "interval": 1.0, "range": 2.5,  "cap": 1, "speed": 2.0, "air": true, "color": "#43a047" },
+      "archer":    { "name": "궁수", "hp": 80,  "armor": 1, "damage": 22, "interval": 1.0, "range": 2.5,  "cap": 1, "speed": 2.0, "air": true, "color": "#43a047" },
       "berserker": { "name": "광전사", "hp": 160, "armor": 4, "damage": 26, "interval": 0.6, "range": 0.5,  "cap": 1, "speed": 2.2, "splash": 0.8, "color": "#e53935" },
       "paladin":   { "name": "성기사", "hp": 300, "armor": 9, "damage": 10, "interval": 1.0, "range": 0.45, "cap": 2, "speed": 1.8,
         "selfHeal": { "threshold": 0.5, "pct": 0.35, "cooldown": 7 }, "color": "#fdd835" },
-      "cat":       { "name": "영웅 고양이", "hp": 320, "armor": 4, "damage": 20, "interval": 0.8, "range": 0.5, "cap": 2, "speed": 2.6,
+      "cat":       { "name": "영웅 고양이 레온", "hp": 320, "armor": 4, "damage": 20, "interval": 0.8, "range": 0.5, "cap": 2, "speed": 2.6,
         "regen": 8, "respawn": 12, "guard": 1.2, "color": "#ffb74d" }
     },
 
@@ -144,28 +215,37 @@
     "duel": {
       "triggerRange": 1.3, "intro": 2.8, "duration": 30, "slow": 0.35, "arenaRadius": 3.2, "bossBody": 0.55,
       "heroSpeedMult": 1.1, "heroDamageMult": 2,
-      "firstAttack": 2.2, "staggerTime": 2.5, "staggerBonus": 0.5, "staggerRange": 2.4, "retriggerDelay": 12,
+      "firstAttack": 2.2, "staggerTime": 2.5, "staggerBonus": 1.0, "staggerRange": 2.4, "retriggerDelay": 12,
+      // 오소리 족장 구르박 패턴 (1편 보스 패턴 이름). weak = 치고 나면 약점 노출(받는 피해 2배)
+      // target: hero(고양이 자리) / self(보스 주변) / scatter(고양이 주변 여러 곳) / line(보스→고양이 한 줄, 끝까지 돌진)
       "pattern": [
-        { "id": "slam", "name": "내려찍기", "target": "hero", "radius": 0.9, "warn": 1.1, "damage": 90, "interval": 2.4 },
-        { "id": "slam", "name": "내려찍기", "target": "hero", "radius": 0.9, "warn": 0.9, "damage": 90, "interval": 2.6 },
-        { "id": "wave", "name": "충격파",   "target": "self", "radius": 1.9, "warn": 1.4, "damage": 70, "interval": 3.2 }
+        { "id": "club",     "name": "몽둥이 휘두르기", "target": "hero",    "radius": 0.8, "warn": 0.8, "damage": 70,  "interval": 2.2 },
+        { "id": "slam",     "name": "대지 강타",       "target": "hero",    "radius": 1.0, "warn": 1.1, "damage": 90,  "interval": 2.6, "weak": true },
+        { "id": "rockrain", "name": "바위 비",         "target": "scatter", "radius": 0.6, "warn": 1.3, "damage": 60,  "interval": 2.8, "count": 4, "spread": 1.2 },
+        { "id": "club",     "name": "몽둥이 휘두르기", "target": "hero",    "radius": 0.8, "warn": 0.8, "damage": 70,  "interval": 2.2 },
+        { "id": "dash",     "name": "박치기 돌진",     "target": "line",    "radius": 0.55, "warn": 1.2, "damage": 100, "interval": 3.0, "weak": true }
       ],
+      "roar": { "name": "분노의 포효", "hpPct": 0.5, "attackUp": 0.3, "summon": "grunt", "count": 3, "warn": 1.0 },
+      "cheese": { "name": "치즈 먹기", "hpPct": 0.12, "healPct": 0.12, "warn": 1.6 },
       "attack": { "name": "평타", "key": "F", "cooldown": 0.32, "comboWindow": 0.75, "combo": [1, 1, 1.8], "reach": 1.1, "lunge": 0.4,
         "desc": "누를 때마다 1타·2타·3타(강타) 연속 베기" },
+      // 레온(돼냥, 전사)의 1편 기술
       "skills": {
-        "spin": { "name": "회전 베기",   "key": "Q", "cooldown": 5,   "radius": 1.3, "damage": 150, "desc": "주변 적 모두에게 150 피해" },
-        "dash": { "name": "구르기",      "key": "E", "cooldown": 2.5, "distance": 2.2, "time": 0.25, "invuln": 0.4, "desc": "이동 방향으로 굴러 공격을 피함 (잠깐 무적)" },
-        "roar": { "name": "용기의 함성", "key": "R", "cooldown": 14,  "radius": 2.5, "healPct": 0.35, "desc": "고양이와 주변 병사 체력 35% 회복" }
+        "spin":   { "name": "회전 베기",   "key": "Q", "cooldown": 5,  "radius": 1.3, "damage": 150, "desc": "빙글 돌며 주변 적 모두에게 150 피해" },
+        "charge": { "name": "돌진 베기",   "key": "E", "cooldown": 6,  "distance": 2.0, "time": 0.22, "width": 0.75, "damage": 120, "desc": "앞으로 쏜살같이 돌진하며 지나가는 적에게 120 피해" },
+        "roar":   { "name": "전투의 함성", "key": "R", "cooldown": 14, "radius": 2.5, "healPct": 0.2, "attackUp": 0.3, "buffTime": 6, "desc": "체력 20% 회복 + 6초간 공격 +30% (주변 병사도)" },
+        "dash":   { "name": "방패 돌진",   "key": "Space", "cooldown": 3, "distance": 1.8, "time": 0.25, "guard": 0.5, "guardCut": 0.8, "push": 0.5, "damage": 40,
+          "desc": "방패를 앞세워 돌진: 받는 피해 80% 감소, 부딪힌 보스를 밀치고 40 피해" }
       }
     },
 
     "enemies": {
-      "grunt":   { "name": "졸개",   "hp": 40,   "speed": 1.0, "armor": 0, "reward": 5,   "lifeDamage": 1,  "flying": false, "attack": 5,  "attackInterval": 1.0 },
-      "runner":  { "name": "질주자", "hp": 25,   "speed": 2.0, "armor": 0, "reward": 6,   "lifeDamage": 1,  "flying": false, "attack": 3,  "attackInterval": 0.8 },
-      "swarm":   { "name": "떼거지", "hp": 15,   "speed": 1.2, "armor": 0, "reward": 2,   "lifeDamage": 1,  "flying": false, "attack": 2,  "attackInterval": 0.8 },
-      "armored": { "name": "중갑병", "hp": 200,  "speed": 0.6, "armor": 5, "reward": 15,  "lifeDamage": 2,  "flying": false, "attack": 12, "attackInterval": 1.2 },
-      "flyer":   { "name": "비행체", "hp": 60,   "speed": 1.4, "armor": 0, "reward": 10,  "lifeDamage": 1,  "flying": true,  "attack": 0,  "attackInterval": 1.0 },
-      "boss":    { "name": "보스",   "hp": 1500, "speed": 0.5, "armor": 3, "reward": 100, "lifeDamage": 10, "flying": false, "attack": 40, "attackInterval": 1.5, "boss": true }
+      "grunt":   { "name": "생쥐", "rat": true, "hp": 40,   "speed": 1.0, "armor": 0, "reward": 5,   "lifeDamage": 1,  "flying": false, "attack": 5,  "attackInterval": 1.0 },
+      "runner":  { "name": "너구리 도둑", "hp": 25,   "speed": 2.0, "armor": 0, "reward": 6,   "lifeDamage": 1,  "flying": false, "attack": 3,  "attackInterval": 0.8 },
+      "swarm":   { "name": "바퀴벌레 떼", "hp": 15,   "speed": 1.2, "armor": 0, "reward": 2,   "lifeDamage": 1,  "flying": false, "attack": 2,  "attackInterval": 0.8 },
+      "armored": { "name": "쥐 방패병", "rat": true, "hp": 200,  "speed": 0.6, "armor": 5, "reward": 15,  "lifeDamage": 2,  "flying": false, "attack": 12, "attackInterval": 1.2 },
+      "flyer":   { "name": "흡혈박쥐", "hp": 60,   "speed": 1.4, "armor": 0, "reward": 10,  "lifeDamage": 1,  "flying": true,  "attack": 0,  "attackInterval": 1.0 },
+      "boss":    { "name": "오소리 족장 구르박", "hp": 1500, "speed": 0.5, "armor": 3, "reward": 100, "lifeDamage": 10, "flying": false, "attack": 40, "attackInterval": 1.5, "boss": true }
     },
 
     "waves": [

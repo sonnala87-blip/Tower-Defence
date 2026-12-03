@@ -134,13 +134,50 @@
   G.canAfford = function (type) { return this.gold >= this.buildCost(type); };
 
   // ---------------- 타워 스탯 ----------------
-  G.towerStats = function (t) {
+  G.rawStats = function (t) {
     var base = this.data.towers[t.type];
     var s = assign({}, base);
     delete s.levels; delete s.specials;
     if (t.special) assign(s, this.data.specials[t.special]);
     else assign(s, base.levels[t.level - 1]);
     s.name = t.special ? this.data.specials[t.special].name : base.name;
+    return s;
+  };
+
+  // 지원 타워 강화: (x, y) 를 반경 안에 둔 지원 타워들의 효과. 같은 종류는 가장 높은 것 하나만
+  G.auraAt = function (x, y, selfUid) {
+    var a = { atkSpeed: 0, unitArmor: 0, dmg: 0, range: 0, star: 0, magicCdr: 0, regen: 0, respawnCut: 0, gold: 0, haste: false }, self = this;
+    for (var i = 0; i < this.towers.length; i++) {
+      var sp = this.towers[i];
+      if (sp.type !== "support" || sp.uid === selfUid) continue;
+      var s = this.rawStats(sp);
+      if (dist(sp.x, sp.y, x, y) > s.range + 0.01) continue;
+      a.atkSpeed = Math.max(a.atkSpeed, s.atkSpeed || 0);
+      a.unitArmor = Math.max(a.unitArmor, s.unitArmor || 0);
+      a.dmg = Math.max(a.dmg, s.dmgBonus || 0);
+      a.range = Math.max(a.range, s.rangeBonus || 0);
+      a.magicCdr = Math.max(a.magicCdr, s.magicCdr || 0);
+      a.regen = Math.max(a.regen, s.unitRegen || 0);
+      a.respawnCut = Math.max(a.respawnCut, s.respawnCut || 0);
+      a.gold = Math.max(a.gold, s.goldBonus || 0);
+      if (sp.hasteUntil > this.time) a.haste = true;
+      if (s.starDmg) {
+        var n = this.towers.filter(function (o) { return o.type !== "support" && dist(sp.x, sp.y, o.x, o.y) <= s.range + 0.01; }).length;
+        a.star = Math.max(a.star, Math.min(s.starMax, n * s.starDmg));
+      }
+    }
+    return a;
+  };
+
+  G.towerStats = function (t) {
+    var s = this.rawStats(t);
+    if (t.type === "support" || t.type === "barracks") return s;
+    var a = this.auraAt(t.x, t.y, t.uid);
+    s.aura = a;
+    if (s.interval) s.interval = +(s.interval / (1 + a.atkSpeed) / (a.haste ? 2 : 1)).toFixed(3);
+    if (s.damage) s.damage = s.damage * (1 + a.dmg + a.star);
+    if (s.range && a.range) s.range = +(s.range * (1 + a.range)).toFixed(2);
+    if (s.ability && t.type === "magic" && a.magicCdr) { s.ability = assign({}, s.ability); s.ability.cooldown = Math.round(s.ability.cooldown * (1 - a.magicCdr)); }
     return s;
   };
 
@@ -164,7 +201,7 @@
     var cost = this.buildCost(type);
     var t = {
       uid: this.uid++, type: type, tx: tx, ty: ty, x: tx + 0.5, y: ty + 0.5, level: 1, special: null,
-      cd: 0, abilityCd: 3, healCd: 0, invested: cost, aim: 0, units: []
+      cd: 0, abilityCd: 3, healCd: 0, invested: cost, aim: 0, units: [], traps: [], trapKey: "", hasteUntil: 0, blessWave: 0
     };
     this.gold -= cost;
     this.towers.push(t);
@@ -273,6 +310,8 @@
     u.dead = true;
     u.hp = 0;
     var respawn = u.kind === "cat" ? u.def.respawn : this.data.towers.barracks.respawn;
+    var owner = u.owner != null ? this.towerByUid(u.owner) : null;
+    if (owner) respawn *= 1 - this.auraAt(owner.x, owner.y).respawnCut; // 치료소: 부활 시간 단축
     u.respawnAt = this.time + respawn;
     self.events.push({ type: "unitDeath", unit: u });
   };
@@ -319,6 +358,10 @@
       catDeaths: 0
     };
     this.events.push({ type: "waveStart", wave: this.waveIndex });
+    // 생선 가게: 웨이브 시작마다 골드
+    var fishGold = 0;
+    this.towers.forEach(function (t) { if (t.special === "fish") fishGold += self.data.specials.fish.waveGold; });
+    if (fishGold) { this.gold += fishGold; this.events.push({ type: "fishGold", gold: fishGold }); }
     return true;
   };
 
@@ -343,7 +386,7 @@
   G.effArmor = function (e) { return Math.max(0, e.armor - (e.shredUntil > this.time ? e.shred : 0)); };
   G.dmgMult = function (e) {
     var d = this.duel, stag = d && d.boss === e && d.staggerUntil > d.t ? this.data.duel.staggerBonus : 0;
-    return 1 + (e.vulnUntil > this.time ? e.vuln : 0) + (e.exposeUntil > this.time ? e.expose : 0) + stag;
+    return 1 + (e.vulnUntil > this.time ? e.vuln : 0) + (e.exposeUntil > this.time ? e.expose : 0) + (e.markUntil > this.time ? e.mark : 0) + stag;
   };
 
   G.damage = function (e, amount, type, opts) {
@@ -362,9 +405,28 @@
   G.killEnemy = function (e) {
     if (e.dead) return;
     e.dead = true;
-    this.gold += e.reward;
+    var gold = e.reward, mult = 1 + this.auraAt(e.x, e.y).gold, self = this;
+    // 생선 가게 ★ 축복: 반경 안 처치 골드 2배
+    this.towers.forEach(function (t) {
+      if (t.special !== "fish" || !(t.blessUntil > self.time)) return;
+      var s = self.rawStats(t);
+      if (dist(t.x, t.y, e.x, e.y) <= s.range + 0.01) mult = Math.max(mult, (1 + s.goldBonus) * s.ability.goldMult);
+    });
+    gold = Math.round(gold * mult);
+    this.gold += gold;
     if (e.blockedBy) this.release(e);
-    this.events.push({ type: "kill", enemy: e, gold: e.reward });
+    this.events.push({ type: "kill", enemy: e, gold: gold });
+  };
+
+  // 아군 유닛이 피해를 받음: 지원 타워 방어력 + 보호막 먼저 깎임
+  G.unitArmor = function (u) { return (u.def.armor || 0) + this.auraAt(u.x, u.y).unitArmor; };
+  G.hurtUnit = function (u, amount) {
+    if (u.shield > 0 && u.shieldUntil > this.time) {
+      var take = Math.min(u.shield, amount);
+      u.shield -= take; amount -= take;
+    }
+    u.hp -= amount;
+    return amount;
   };
 
   G.release = function (e) {
@@ -430,6 +492,8 @@
   G.updateTower = function (t, dt) {
     var s = this.towerStats(t);
     if (t.type === "barracks") return this.updateBarracks(t, s, dt);
+    if (t.type === "trap") { this.updateTraps(t, s, dt); this.tickAbility(t, s, dt); return; }
+    if (t.type === "support") { this.tickAbility(t, s, dt); return; }
 
     t.cd -= dt;
     if (t.cd <= 0) {
@@ -459,13 +523,83 @@
       }
     }
 
-    if (s.ability) {
-      t.abilityCd -= dt;
-      // 보스전 중 보스 근처 타워는 능력을 아껴 둔다 (플레이어가 직접 발동)
-      var held = this.duel && dist(t.x, t.y, this.duel.boss.x, this.duel.boss.y) <= s.range + 0.3;
-      if (t.abilityCd <= 0 && !held && this.castAbility(t, s, s.ability)) t.abilityCd = s.ability.cooldown;
-      else if (t.abilityCd < 0) t.abilityCd = 0;
+    this.tickAbility(t, s, dt);
+  };
+
+  G.tickAbility = function (t, s, dt) {
+    if (!s.ability) return;
+    t.abilityCd -= dt;
+    // 보스전 중 보스 근처 타워는 능력을 아껴 둔다 (플레이어가 직접 발동)
+    var held = this.duel && dist(t.x, t.y, this.duel.boss.x, this.duel.boss.y) <= s.range + 0.3;
+    if (t.abilityCd <= 0 && !held && this.castAbility(t, s, s.ability)) t.abilityCd = s.ability.cooldown;
+    else if (t.abilityCd < 0) t.abilityCd = 0;
+  };
+
+  // ---------------- 함정 타워 ----------------
+  // 사거리 안 길 위에 덫을 고르게 깐다 (서로 0.8칸 이상 떨어지게, 타워에 가까운 곳부터)
+  G.layTraps = function (t, s) {
+    var cand = this.pathSamples.filter(function (p) { return dist(t.x, t.y, p.x, p.y) <= s.range; });
+    cand.sort(function (a, b) { return a.path - b.path || a.d - b.d; });
+    var picked = [], n = s.traps, gap = 0.8;
+    // 길을 따라 고르게: 후보 목록을 n 등분해서 각 구간 가운데부터 고름
+    for (var k = 0; k < n && cand.length; k++) {
+      var idx = Math.floor((k + 0.5) / n * cand.length);
+      for (var j = 0; j < cand.length; j++) {
+        var c = cand[(idx + j) % cand.length];
+        if (picked.every(function (p) { return dist(p.x, p.y, c.x, c.y) >= gap; })) { picked.push(c); break; }
+      }
     }
+    var old = t.traps || [];
+    t.traps = picked.map(function (p, i) { return { id: i, x: p.x, y: p.y, readyAt: old[i] ? old[i].readyAt : 0 }; });
+    t.trapKey = t.level + ":" + (t.special || "");
+    this.events.push({ type: "traps", tower: t });
+  };
+
+  G.updateTraps = function (t, s, dt) {
+    if (t.trapKey !== t.level + ":" + (t.special || "")) this.layTraps(t, s);
+    var self = this, r = s.trapRadius || 0.4;
+    t.traps.forEach(function (tr) {
+      if (tr.readyAt > self.time) return;
+      var list = self.enemiesNear(tr.x, tr.y, r, !!s.catchAir);
+      if (!list.length) return;
+      self.springTrap(t, s, tr, s.multi ? list : [list[0]]);
+    });
+  };
+
+  G.isRat = function (e) { return !!e.def.rat; };
+
+  // 덫 발동
+  G.springTrap = function (t, s, tr, list) {
+    var self = this;
+    tr.readyAt = this.time + s.rearm;
+    t.aim = Math.atan2(tr.x - t.x, tr.y - t.y);
+    if (s.splash) {
+      list = this.enemiesNear(tr.x, tr.y, s.splash, false);
+      this.events.push({ type: "explode", x: tr.x, y: tr.y, r: s.splash, color: 0xff7043 });
+    }
+    list.forEach(function (e) {
+      var dmg = s.damage, stop = s.stop || 0;
+      if (s.ratStop) { if (self.isRat(e)) { stop = s.ratStop; dmg = s.ratDamage; e.eatingUntil = self.time + s.ratStop; } }
+      if (stop && !e.boss) self.stun(e, stop);
+      else if (stop && e.boss) self.stun(e, stop * 0.4);
+      if (s.slow) { e.slowAmt = Math.max(e.slowUntil > self.time ? e.slowAmt : 0, s.slow.amount); e.slowUntil = self.time + s.slow.duration; }
+      if (s.root && s.root.types.indexOf(e.type) >= 0) self.stun(e, s.root.duration);
+      if (s.catchAir && e.flying) self.groundEnemy(e, s.ground);
+      if (s.knock && !e.boss && !e.def.armor && !e.flying) {
+        if (e.blockedBy) self.release(e);
+        e.d = Math.max(0, e.d - s.knock);
+      }
+      self.applyHit(e, dmg, s.dmgType || "physical", { armorShred: s.armorShred, shredDuration: s.shredDuration });
+    });
+    this.events.push({ type: "trap", tower: t, trap: tr, special: t.special, x: tr.x, y: tr.y });
+  };
+
+  // 공중 적을 잠시 땅으로 떨어뜨림 (그물): 그동안 지상 적처럼 맞고 막힘
+  G.groundEnemy = function (e, dur) {
+    if (!e.def.flying) return;
+    e.flying = false;
+    e.groundedUntil = Math.max(e.groundedUntil || 0, this.time + dur);
+    this.stun(e, Math.min(1, dur));
   };
 
   G.fireProjectile = function (t, s, target) {
@@ -604,6 +738,86 @@
           e.heldUntil = self.time + a.duration; e.holdX = spot.x; e.holdY = spot.y;
         });
         break;
+      // ---- 함정 타워 ★ ----
+      case "spikeField":
+        var spots = (t.traps || []).slice();
+        if (!this.enemiesNear(t.x, t.y, s.range + 0.5, false).length || !spots.length) return false;
+        if (F) spots.sort(function (p, q) { return dist(p.x, p.y, F.x, F.y) - dist(q.x, q.y, F.x, F.y); });
+        spots.slice(0, a.spots).forEach(function (p) {
+          self.zones.push({ uid: self.uid++, kind: "spike", x: p.x, y: p.y, r: a.radius, dps: a.dps, until: self.time + a.duration });
+          self.events.push({ type: "zone", kind: "spike", x: p.x, y: p.y, r: a.radius, dur: a.duration });
+        });
+        spot = F || { x: t.x, y: t.y, r: s.range };
+        break;
+      case "stickyBomb":
+        spot = F || this.densest(t.x, t.y, s.range, a.radius, false);
+        if (!spot) return false;
+        this.enemiesNear(spot.x, spot.y, a.radius, false).forEach(function (e) { self.stun(e, a.stun); });
+        break;
+      case "skyNet":
+        list = this.enemiesNear(t.x, t.y, s.range, true).filter(function (e) { return e.flying; });
+        if (!list.length) return false;
+        list.forEach(function (e) { self.groundEnemy(e, a.ground); });
+        spot = { x: t.x, y: t.y, r: s.range };
+        break;
+      case "chainPop":
+        var armed = (t.traps || []).filter(function (tr) { return self.enemiesNear(tr.x, tr.y, 1.0, false).length; });
+        if (!armed.length) return false;
+        (t.traps || []).forEach(function (tr) {
+          self.springTrap(t, s, tr, self.enemiesNear(tr.x, tr.y, s.splash || 1, false));
+          tr.readyAt = self.time; // 터진 자리는 즉시 장전
+        });
+        spot = { x: t.x, y: t.y, r: s.range };
+        break;
+      case "cheeseFeast":
+        // 큰 치즈: 반경 안 쥐를 모아 붙잡음 (보스는 짧게)
+        var rats = this.enemiesNear(t.x, t.y, s.range + a.radius, false).filter(function (e) { return self.isRat(e) || e.boss; });
+        if (!rats.length) return false;
+        spot = F || this.densest(t.x, t.y, s.range, a.radius, false) || { x: rats[0].x, y: rats[0].y };
+        var held = 0;
+        this.enemiesNear(spot.x, spot.y, a.radius, false).forEach(function (e) {
+          if (e.boss) { self.stun(e, a.bossHold); held++; return; }
+          if (!self.isRat(e)) return;
+          if (e.blockedBy) self.release(e);
+          e.heldUntil = self.time + a.hold; e.holdX = spot.x; e.holdY = spot.y; e.eatingUntil = self.time + a.hold;
+          held++;
+        });
+        if (!held) return false;
+        break;
+      // ---- 지원 타워 ★ ----
+      case "bigCheer":
+        if (!this.enemiesNear(t.x, t.y, s.range + 3, true).length) return false;
+        t.hasteUntil = this.time + a.duration;
+        spot = { x: t.x, y: t.y, r: s.range };
+        break;
+      case "flare":
+        var sr = s.sight || s.range;
+        list = this.enemiesNear(t.x, t.y, sr, true);
+        if (!list.length) return false;
+        list.forEach(function (e) { e.mark = a.vuln; e.markUntil = self.time + a.duration; });
+        spot = { x: t.x, y: t.y, r: sr };
+        break;
+      case "churu":
+      case "resonance":
+        var allies = this.units.filter(function (u) { return !u.dead && u.kind !== "rock" && dist(t.x, t.y, u.x, u.y) <= s.range + 0.01; });
+        var hurt = allies.some(function (u) { return u.hp < u.maxHp * 0.7; });
+        var charge = a.id === "resonance" && this.towers.some(function (o) { return o !== t && o.abilityCd > 3 && o.type !== "support" && dist(t.x, t.y, o.x, o.y) <= s.range + 0.01; });
+        if (!hurt && !charge) return false;
+        if (a.id === "resonance" && !charge) return false;
+        if (a.id === "churu") allies.forEach(function (u) {
+          u.hp = u.maxHp;
+          u.shield = Math.max(u.shieldUntil > self.time ? u.shield : 0, a.shield); u.shieldUntil = self.time + a.shieldTime;
+        });
+        if (a.id === "resonance") this.towers.forEach(function (o) { if (o !== t && o.type !== "support" && dist(t.x, t.y, o.x, o.y) <= s.range + 0.01) o.abilityCd = 0; });
+        if (a.id === "churu" && allies.length) this.events.push({ type: "heal", tower: t, units: allies });
+        spot = { x: t.x, y: t.y, r: s.range };
+        break;
+      case "jackpot":
+        if (this.phase !== "wave" || t.blessWave === this.waveIndex || this.enemies.length < 4) return false;
+        t.blessWave = this.waveIndex;
+        t.blessUntil = this.time + a.duration;
+        spot = { x: t.x, y: t.y, r: s.range };
+        break;
       default:
         return false;
     }
@@ -741,6 +955,8 @@
       }
     }
     if (def.regen && !u.engaged.length && !target) u.hp = Math.min(u.maxHp, u.hp + def.regen * dt);
+    var ar = this.auraAt(u.x, u.y).regen; // 치료소
+    if (ar && u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + ar * dt);
   };
 
   // ---------------- 보스전 (영웅 직접 조작) ----------------
@@ -772,7 +988,8 @@
       combo: 0, lastAtk: -9, atkReadyAt: 0,
       arena: { x: boss.x, y: boss.y, r: cfg.arenaRadius },
       attacks: [], nextAttack: cfg.firstAttack, attackN: 0, cds: {},
-      dir: { x: 0, y: 0 }, moveTo: null, dashUntil: 0, dashX: 0, dashY: 0, invulnUntil: 0,
+      dir: { x: 0, y: 0 }, moveTo: null, dashUntil: 0, dashX: 0, dashY: 0, dashSpd: 0, dashKind: null, dashHit: [], guardUntil: 0, invulnUntil: 0,
+      atkUpUntil: 0, roared: !!boss.roared, cheeseDone: !!boss.cheeseDone, eat: null,
       staggerUntil: 0, catCd: 0, stats: { heroDamage: 0, hits: 0, dodges: 0, towerSkills: 0 }
     };
     this.events.push({ type: "duelStart", boss: boss });
@@ -824,7 +1041,7 @@
     c.facing = Math.atan2(dx, dy);
     var hit = dist(c.x, c.y, b.x, b.y) <= a.reach, dmg = 0;
     if (hit) {
-      dmg = this.damage(b, c.def.damage * cfg.heroDamageMult * a.combo[d.combo], "physical");
+      dmg = this.damage(b, c.def.damage * cfg.heroDamageMult * a.combo[d.combo] * this.heroAtkMult(), "physical");
       d.stats.heroDamage += dmg;
     }
     this.events.push({ type: "heroAttack", unit: c, target: b, combo: d.combo, last: d.combo === a.combo.length - 1, hit: hit, damage: dmg });
@@ -839,24 +1056,43 @@
     return { id: id, name: sk.name, key: sk.key, cooldown: sk.cooldown, left: left, ready: left <= 0 && !this.cat.dead && d.intro <= 0 };
   };
 
+  // 전투의 함성: 공격 +30%
+  G.heroAtkMult = function () {
+    var d = this.duel;
+    return d && d.atkUpUntil > d.t ? 1 + this.data.duel.skills.roar.attackUp : 1;
+  };
+
+  // 돌진(돌진 베기·방패 돌진) 방향: 이동 입력 → 탭 지점 → 보스 쪽
+  G.duelAimDir = function (towardBoss) {
+    var d = this.duel, c = this.cat, dx = d.dir.x, dy = d.dir.y;
+    if (!dx && !dy && d.moveTo) { dx = d.moveTo.x - c.x; dy = d.moveTo.y - c.y; }
+    if (!dx && !dy) { dx = towardBoss ? d.boss.x - c.x : c.x - d.boss.x; dy = towardBoss ? d.boss.y - c.y : c.y - d.boss.y; }
+    var l = Math.hypot(dx, dy) || 1;
+    return { x: dx / l, y: dy / l };
+  };
+
   G.duelSkill = function (id) {
     var d = this.duel, cfg = this.data.duel, sk = cfg.skills[id], c = this.cat, self = this;
     var st = this.duelSkillState(id);
     if (!st || !st.ready) return false;
     d.cds[id] = d.t + sk.cooldown;
     if (id === "spin") {
-      this.enemiesNear(c.x, c.y, sk.radius, false).forEach(function (e) { d.stats.heroDamage += self.damage(e, sk.damage, "physical"); });
-    } else if (id === "dash") {
-      var dx = d.dir.x, dy = d.dir.y;
-      if (!dx && !dy && d.moveTo) { dx = d.moveTo.x - c.x; dy = d.moveTo.y - c.y; }
-      if (!dx && !dy) { dx = c.x - d.boss.x; dy = c.y - d.boss.y; } // 입력이 없으면 보스 반대쪽으로 구르기
-      var l = Math.hypot(dx, dy) || 1;
-      d.dashX = dx / l; d.dashY = dy / l;
+      var mult = this.heroAtkMult();
+      this.enemiesNear(c.x, c.y, sk.radius, false).forEach(function (e) { d.stats.heroDamage += self.damage(e, sk.damage * mult, "physical"); });
+    } else if (id === "charge" || id === "dash") {
+      // 돌진 베기: 보스 쪽으로 파고들며 벰 / 방패 돌진: 입력 방향(없으면 보스 쪽)으로 방패를 앞세워 돌진
+      var dir = this.duelAimDir(true);
+      d.dashX = dir.x; d.dashY = dir.y;
       d.dashUntil = d.t + sk.time;
-      d.invulnUntil = d.t + sk.invuln;
+      d.dashSpd = sk.distance / sk.time;
+      d.dashKind = id;
+      d.dashHit = [];
+      if (id === "dash") d.guardUntil = d.t + sk.guard;
       d.moveTo = null;
+      c.facing = Math.atan2(dir.x, dir.y);
     } else if (id === "roar") {
       c.hp = Math.min(c.maxHp, c.hp + c.maxHp * sk.healPct);
+      d.atkUpUntil = d.t + sk.buffTime;
       this.units.forEach(function (u) {
         if (u !== c && !u.dead && u.kind !== "rock" && dist(u.x, u.y, c.x, c.y) <= sk.radius) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * sk.healPct);
       });
@@ -901,7 +1137,8 @@
 
     // 이동 (아레나 안, 보스 몸 안으로는 못 들어감)
     var spd = c.def.speed * cfg.heroSpeedMult, mx = 0, my = 0;
-    if (d.dashUntil > d.t) { mx = d.dashX; my = d.dashY; spd = cfg.skills.dash.distance / cfg.skills.dash.time; }
+    var dashing = d.dashUntil > d.t;
+    if (dashing) { mx = d.dashX; my = d.dashY; spd = d.dashSpd; }
     else if (d.dir.x || d.dir.y) { mx = d.dir.x; my = d.dir.y; }
     else if (d.moveTo) {
       var tx = d.moveTo.x - c.x, ty = d.moveTo.y - c.y, tl = Math.hypot(tx, ty);
@@ -917,38 +1154,116 @@
       c.x = nx; c.y = ny;
       c.walking = true;
     } else c.walking = false;
-    c.facing = Math.atan2(b.x - c.x, b.y - c.y);
+    if (!dashing) c.facing = Math.atan2(b.x - c.x, b.y - c.y);
     c.homeX = c.x; c.homeY = c.y;
 
+    // 돌진 중 부딪힘: 돌진 베기는 지나가는 적을 벰, 방패 돌진은 보스를 밀치고 멈춤
+    if (dashing) {
+      var sk = cfg.skills[d.dashKind], reach = d.dashKind === "charge" ? sk.width : cfg.bossBody + 0.25;
+      this.enemiesNear(c.x, c.y, reach, false).forEach(function (e) {
+        if (d.dashHit.indexOf(e) >= 0) return;
+        d.dashHit.push(e);
+        var dealt = self.damage(e, sk.damage * self.heroAtkMult(), "physical");
+        d.stats.heroDamage += dealt;
+        self.events.push({ type: "duelDashHit", kind: d.dashKind, x: e.x, y: e.y, boss: e === b });
+        if (d.dashKind === "dash" && e === b) {
+          var px = b.x - c.x, py = b.y - c.y, pl = Math.hypot(px, py) || 1, nbx = b.x + px / pl * sk.push, nby = b.y + py / pl * sk.push;
+          var ox = nbx - d.arena.x, oy = nby - d.arena.y, ol = Math.hypot(ox, oy), lim = d.arena.r - 0.6;
+          if (ol > lim) { nbx = d.arena.x + ox / ol * lim; nby = d.arena.y + oy / ol * lim; }
+          b.x = nbx; b.y = nby;
+          d.dashUntil = d.t;
+        }
+      });
+    }
     // 자동 공격 설정: 고양이 평타 / 주변 타워 능력
     if (this.duelOpts.autoHero && d.atkReadyAt <= d.t && dist(c.x, c.y, b.x, b.y) <= cfg.attack.reach + cfg.attack.lunge) this.duelAttack();
     if (this.duelOpts.autoTowers) this.duelTowers().forEach(function (x) { if (x.ready) self.duelTowerSkill(x.uid); });
 
     // 보스 공격: 예고 원 → 잠시 뒤 피해. 피하면 보스가 비틀거려 받는 피해 증가
-    if (d.staggerUntil <= d.t) d.nextAttack -= dt;
+    // 분노의 포효: 체력 절반 아래로 처음 내려가면 공격 +30% + 부하 생쥐 소환
+    if (!d.roared && cfg.roar && b.hp <= b.maxHp * cfg.roar.hpPct) {
+      d.roared = b.roared = true;
+      b.rage = cfg.roar.attackUp;
+      for (var ri = 0; ri < cfg.roar.count; ri++) this.summonNear(b, cfg.roar.summon, ri);
+      d.nextAttack = Math.max(d.nextAttack, cfg.roar.warn);
+      this.events.push({ type: "duelRoar", boss: b, name: cfg.roar.name });
+    }
+    // 치즈 먹기: 체력이 아주 낮으면 한 번, 잠시 뒤 회복 (그 사이 약점이 되면 못 먹음)
+    if (!d.cheeseDone && cfg.cheese && b.hp <= b.maxHp * cfg.cheese.hpPct && !d.eat) {
+      d.cheeseDone = b.cheeseDone = true;
+      d.eat = { at: d.t + cfg.cheese.warn };
+      d.nextAttack = Math.max(d.nextAttack, cfg.cheese.warn + 0.4);
+      this.events.push({ type: "duelCheese", boss: b, name: cfg.cheese.name, phase: "start" });
+    }
+    if (d.eat && d.eat.at <= d.t) {
+      var ok = d.staggerUntil <= d.t;
+      if (ok) b.hp = Math.min(b.maxHp, b.hp + b.maxHp * cfg.cheese.healPct);
+      d.eat = null;
+      this.events.push({ type: "duelCheese", boss: b, name: cfg.cheese.name, phase: ok ? "eat" : "stopped" });
+    }
+
+    // 보스 공격: 예고 원 → 잠시 뒤 피해. 피하면 보스가 비틀거림. 대지 강타·박치기 돌진은 치고 나면 약점 노출
+    if (d.staggerUntil <= d.t && !d.eat) d.nextAttack -= dt;
     if (d.nextAttack <= 0) {
       var p = cfg.pattern[d.attackN % cfg.pattern.length];
       d.attackN++;
-      var at = p.target === "self" ? { x: b.x, y: b.y } : { x: c.x, y: c.y };
-      var a = { id: p.id, name: p.name, x: at.x, y: at.y, r: p.radius, start: d.t, at: d.t + p.warn, damage: p.damage };
-      d.attacks.push(a);
+      var spots = [];
+      if (p.target === "self") spots.push({ x: b.x, y: b.y });
+      else if (p.target === "scatter") {
+        spots.push({ x: c.x, y: c.y });
+        for (var si = 1; si < p.count; si++) {
+          var ang = si / (p.count - 1) * Math.PI * 2 + d.t, rr = p.spread * (0.6 + 0.4 * ((si * 37) % 10) / 10);
+          spots.push({ x: c.x + Math.cos(ang) * rr, y: c.y + Math.sin(ang) * rr });
+        }
+      } else if (p.target === "line") {
+        // 보스 → 고양이 방향으로 아레나 끝까지 한 줄
+        var lx = c.x - b.x, ly = c.y - b.y, ll = Math.hypot(lx, ly) || 1, len = Math.min(d.arena.r * 1.6, ll + 1.2);
+        for (var li = 1; li * p.radius * 1.4 <= len; li++) spots.push({ x: b.x + lx / ll * li * p.radius * 1.4, y: b.y + ly / ll * li * p.radius * 1.4 });
+      } else spots.push({ x: c.x, y: c.y });
+      var group = { hit: false };
+      spots.forEach(function (sp, k) {
+        var a = { id: p.id, name: p.name, x: sp.x, y: sp.y, r: p.radius, start: d.t, at: d.t + p.warn + (p.target === "scatter" ? k * 0.12 : 0),
+          damage: p.damage, weak: !!p.weak, group: group, first: k === 0, last: k === spots.length - 1, line: p.target === "line" ? spots : null };
+        d.attacks.push(a);
+        self.events.push({ type: "duelTelegraph", attack: a, boss: b, first: k === 0 });
+      });
       d.nextAttack = p.interval;
-      this.events.push({ type: "duelTelegraph", attack: a, boss: b });
     }
     d.attacks = d.attacks.filter(function (a) {
       if (a.at > d.t) return true;
-      var hit = !c.dead && dist(c.x, c.y, a.x, a.y) <= a.r && d.invulnUntil <= d.t;
+      var hit = !c.dead && !a.group.hit && dist(c.x, c.y, a.x, a.y) <= a.r && d.invulnUntil <= d.t, taken = 0;
       if (hit) {
-        c.hp -= Math.max(1, a.damage - c.def.armor);
+        a.group.hit = true;
+        var raw = a.damage * (1 + (b.rage || 0)) - self.unitArmor(c);
+        if (d.guardUntil > d.t) raw *= 1 - cfg.skills.dash.guardCut; // 방패 돌진 중엔 피해 80% 감소
+        taken = Math.max(1, raw);
+        self.hurtUnit(c, taken);
         d.stats.hits++;
         if (c.hp <= 0) self.killUnit(c, false);
-      } else if (dist(c.x, c.y, b.x, b.y) <= cfg.staggerRange) {
-        d.stats.dodges++;
-        d.staggerUntil = d.t + cfg.staggerTime;
       }
-      self.events.push({ type: "duelImpact", attack: a, hit: hit, stagger: !hit && d.staggerUntil > d.t, boss: b });
+      if (a.last && a.line) { // 박치기 돌진: 줄 끝까지 달려감 (아레나 안)
+        var ex = a.x - d.arena.x, ey = a.y - d.arena.y, el = Math.hypot(ex, ey), lim = d.arena.r - 0.6;
+        b.x = el > lim ? d.arena.x + ex / el * lim : a.x; b.y = el > lim ? d.arena.y + ey / el * lim : a.y;
+      }
+      if (a.last) {
+        if (a.weak) d.staggerUntil = d.t + cfg.staggerTime; // 치고 나면 헐떡이며 약점 노출
+        else if (!a.group.hit && dist(c.x, c.y, b.x, b.y) <= cfg.staggerRange) { d.stats.dodges++; d.staggerUntil = d.t + cfg.staggerTime; }
+        if (!a.group.hit) d.stats.dodges += a.weak ? 1 : 0;
+      }
+      self.events.push({ type: "duelImpact", attack: a, hit: hit, dmg: taken, guard: hit && d.guardUntil > d.t, stagger: a.last && d.staggerUntil > d.t, boss: b });
       return false;
     });
+  };
+
+  // 보스 곁에 부하 소환 (분노의 포효)
+  G.summonNear = function (b, type, i) {
+    var path = b.path;
+    this.spawn({ enemy: type, path: this.paths.indexOf(path) });
+    var e = this.enemies[this.enemies.length - 1];
+    e.d = Math.max(0, b.d - 0.4 - i * 0.35);
+    var p = pointAt(e.path, e.d);
+    e.x = p.x; e.y = p.y;
+    return e;
   };
 
   // 디버그: 고양이 바로 앞 길에 보스 소환
@@ -988,6 +1303,7 @@
       var e = this.enemies[i];
       if (e.dead) continue;
       if (e.blockedBy && (e.blockedBy.dead || e.blockedBy.removed)) e.blockedBy = null;
+      if (e.def.flying && !e.flying && e.groundedUntil <= this.time) { e.flying = true; if (e.blockedBy) this.release(e); } // 그물에서 풀려 다시 날아오름
       var stunned = e.stunUntil > this.time, held = e.heldUntil > this.time;
       if (held) {
         var k = Math.min(1, dt * 4);
@@ -1010,7 +1326,7 @@
         if (!inDuel && e.atkCd <= 0 && dist(e.x, e.y, b.x, b.y) <= 0.75 && e.def.attack > 0) {
           e.atkCd = e.def.attackInterval;
           if (b.kind === "rock") b.hp -= 1;
-          else b.hp -= Math.max(1, e.def.attack - b.def.armor);
+          else this.hurtUnit(b, Math.max(1, e.def.attack - this.unitArmor(b)));
           this.events.push({ type: "enemyAttack", enemy: e, unit: b });
           if (b.hp <= 0) {
             if (b.kind === "rock") { this.killUnit(b, true); this.events.push({ type: "rockBreak", unit: b }); }
@@ -1033,7 +1349,7 @@
     this.zones = this.zones.filter(function (z) { return z.until > self.time; });
     this.zones.forEach(function (z) {
       self.enemiesNear(z.x, z.y, z.r, z.kind === "hole").forEach(function (en) {
-        self.damage(en, z.dps * dt, "magic");
+        self.damage(en, z.dps * dt, z.kind === "spike" ? "physical" : "magic");
         if (z.kind === "fire" && z.burn && en.burnUntil <= self.time && !en.dead) {
           en.burnUntil = self.time + z.burn.duration;
           en.burnRate = en.maxHp * z.burn.pct / z.burn.duration;

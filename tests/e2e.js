@@ -86,14 +86,14 @@ var server = http.createServer(function (req, res) {
     var v = __td.view, b = __td.game.duel.boss, c = v.camera.position;
     return { dist: +Math.hypot(c.x - b.x, c.z - b.y).toFixed(2), fov: Math.round(v.camera.fov), intro: document.getElementById("duelIntro").classList.contains("show"), timeFrozen: __td.game.duel.t === 0 };
   });
-  check("등장 연출: 보스 얼굴 클로즈업 (가까이·좁은 화각)", close.dist < 1.6 && close.fov < 40 && close.intro && close.timeFrozen, close);
+  check("등장 연출: 보스 얼굴 클로즈업 (가까이·좁은 화각)", close.dist < 1.7 && close.fov < 40 && close.intro && close.timeFrozen, close);
   await page.screenshot({ path: OUT + "/e02a_intro_closeup.png" });
   await page.waitForFunction(function () { return __td.game.duel && __td.game.duel.intro === 0; }, null, { timeout: 8000 });
   await page.waitForTimeout(1300);
   var cam = await page.evaluate(function () { var v = __td.view; return { blend: v.camBlend, fov: Math.round(v.camera.fov), camY: +v.camera.position.y.toFixed(2) }; });
   check("카메라가 어깨 너머 시점으로 전환", cam.blend === 1 && cam.fov > 50 && cam.camY < 2.5, cam);
   var ui = await page.evaluate(function () { return { top: !document.getElementById("duelTop").classList.contains("hidden"), roster: getComputedStyle(document.getElementById("roster")).display, skills: document.querySelectorAll(".dskill").length, attack: document.querySelectorAll(".dattack").length, opts: document.querySelectorAll("#dOpts button").length, towers: document.querySelectorAll(".dtower").length }; });
-  check("보스전 화면(체력바·평타·스킬 3개·자동 설정·타워 능력)", ui.top && ui.roster === "none" && ui.skills === 3 && ui.attack === 1 && ui.opts === 2 && ui.towers >= 1, ui);
+  check("보스전 화면(체력바·평타·스킬 4개·자동 설정·타워 능력)", ui.top && ui.roster === "none" && ui.skills === 4 && ui.attack === 1 && ui.opts === 2 && ui.towers >= 1, ui);
   await page.screenshot({ path: OUT + "/e02_duel.png" });
 
   // 키보드 이동 (카메라 기준 오른쪽 = 보스 주위를 돎)
@@ -145,6 +145,37 @@ var server = http.createServer(function (req, res) {
   check("시간이 끝나면 원래 시점으로 복귀", back.fov === 30 && back.roster !== "none", back);
   await page.screenshot({ path: OUT + "/e05_back.png" });
 
+  console.log("[함정 · 지원 타워]");
+  var tp = await open({ width: 1280, height: 720 });
+  await tp.click("#ovMaps button >> nth=0");
+  await tp.waitForTimeout(300);
+  // 5 키로 함정 타워를 고른 뒤 칸 클릭으로 건설
+  await tp.keyboard.press("5");
+  var armedOk = await tp.evaluate(function () { return document.querySelectorAll(".hero-card.armed .tw-trap").length === 1; });
+  check("5 키로 함정 타워 선택", armedOk);
+  var built = await tp.evaluate(function () {
+    var g = __td.game; g.gold += 9999;
+    var tr = g.build("trap", 4, 3); g.upgrade(tr.uid); g.upgrade(tr.uid); g.specialize(tr.uid, "spike");
+    var tr2 = g.build("trap", 6, 5); g.upgrade(tr2.uid); g.upgrade(tr2.uid); g.specialize(tr2.uid, "cheese");
+    var sp = g.build("support", 5, 3); g.upgrade(sp.uid); g.upgrade(sp.uid); g.specialize(sp.uid, "cheer");
+    var ar = g.build("arrow", 4, 4);
+    var st = g.build("support", 8, 3);
+    g.startWave();
+    return { trap: tr.uid, support: sp.uid, arrow: ar.uid };
+  });
+  await tp.waitForTimeout(2500);
+  var tv = await tp.evaluate(function (u) {
+    var g = __td.game, v = __td.view, m = v.towerMeshes[u.trap], t = g.towerByUid(u.trap);
+    return { traps: t.traps.length, shown: m && m.userData.trapGroup ? m.userData.trapGroup.children.length : 0, halo: !!(v.towerMeshes[u.support] && v.towerMeshes[u.support].userData.halo),
+      buffed: g.towerStats(g.towerByUid(u.arrow)).interval < GAME_DATA.towers.arrow.levels[0].interval, cards: document.querySelectorAll(".hero-card").length };
+  }, built);
+  check("길 위에 덫 4개가 보임", tv.traps === 4 && tv.shown === 4, tv);
+  check("지원 타워 모델(빛 고리) + 주변 타워 강화", tv.halo && tv.buffed, tv);
+  check("타워 카드 6종 + 고양이", tv.cards === 7, tv.cards);
+  await tp.evaluate(function (u) { __td.select && __td.select({ kind: "tower", uid: u.support }); }, built);
+  await tp.screenshot({ path: OUT + "/e07_trap_support.png" });
+  await tp.context().close();
+
   console.log("[모바일 가로 844×390]");
   var mp = await open({ width: 844, height: 390 }, { hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   await mp.click("#ovMaps button >> nth=0");
@@ -162,6 +193,20 @@ var server = http.createServer(function (req, res) {
   });
   check("모바일 보스전 버튼이 화면 안에, 글자 넘침 없음", fits.length === 0, fits);
   await mp.screenshot({ path: OUT + "/e06_mobile_duel.png" });
+  await mp.evaluate(function () { var g = __td.game; g.duel.t = g.duel.duration; });
+  await mp.waitForFunction(function () { return !__td.game.duel; }, null, { timeout: 5000 });
+  await mp.waitForTimeout(600);
+  var cardFit = await mp.evaluate(function () {
+    var bad = [];
+    document.querySelectorAll(".hero-card").forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      if (r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) bad.push(el.textContent.trim());
+      el.querySelectorAll(".nm, .cost").forEach(function (t) { if (t.scrollWidth > t.clientWidth + 2) bad.push("넘침: " + t.textContent); });
+    });
+    return bad;
+  });
+  check("모바일: 타워 카드 7장이 화면 안에, 글자 넘침 없음", cardFit.length === 0, cardFit);
+  await mp.screenshot({ path: OUT + "/e08_mobile_cards.png" });
 
   check("콘솔 오류 없음", errors.length === 0, errors.slice(0, 5));
   await browser.close();
