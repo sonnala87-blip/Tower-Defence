@@ -149,7 +149,10 @@
     $("panel").classList.remove("hidden");
     refreshPanel();
     updateHud();
+    var st = sel && sel.kind === "tower" && game.towerByUid(sel.uid);
+    if (st && st.type === "barracks" && !rallyTipShown) { rallyTipShown = true; toast("땅을 누르면 병사 집결지를 옮겨요"); }
   }
+  var rallyTipShown = false;
   function hidePanel() { selected = null; panelKey = ""; $("panel").classList.add("hidden"); view.hideOverlay(); }
 
   function statLine(label, value) { return label + " <b>" + value + "</b>"; }
@@ -162,7 +165,7 @@
       if (u.range > 1) parts.push("원거리 " + u.range + "칸" + (u.air ? ", 공중 공격" : ""));
       if (u.splash) parts.push("광역 공격");
       if (u.selfHeal) parts.push("체력 50% 아래에서 자가 치유");
-      parts.push("쓰러지면 " + DATA.towers.barracks.respawn + "초 뒤 다시 나옴");
+      parts.push("병사 1명이 적 1명을 막아요 · 쓰러지면 " + DATA.towers.barracks.respawn + "초 뒤 다시 나옴");
     } else if (t.type === "trap") {
       parts.push(statLine("덫", s.traps + "개") + " · " + statLine("피해", Math.round(s.damage)) + " · " + statLine("장전", s.rearm + "초") + " · " + statLine("사거리", s.range));
       parts.push(s.stop ? "밟은 적 " + s.stop + "초 멈춤" + (s.catchAir ? " · 공중 적도 걸림" : " · 지상만") : (s.catchAir ? "공중 적도 걸림" : "지상 적만 밟음"));
@@ -229,7 +232,7 @@
       }
       html += '<button data-act="sell" class="sell">철거 +' + game.sellValue(t) + "G</button>";
       $("pBtns").innerHTML = html;
-      $("pTip").textContent = t.type === "barracks" ? "병사는 가까운 길목에 모여 적을 막아요" : t.type === "trap" ? "덫은 사거리 안 길 위에 저절로 깔려요" : t.type === "support" ? "반경 안에 타워를 모아 지으면 좋아요" : "";
+      $("pTip").textContent = t.type === "barracks" ? "큰 원 안의 땅을 누르면 집결지를 옮겨요. 새 병사는 집결지에 먼저 간 뒤 싸워요" : t.type === "trap" ? "덫은 사거리 안 길 위에 저절로 깔려요" : t.type === "support" ? "반경 안에 타워를 모아 지으면 좋아요" : "";
     }
     // 골드에 따라 버튼 활성화
     Array.prototype.forEach.call($("pBtns").querySelectorAll("button"), function (b) {
@@ -301,6 +304,12 @@
       if (game.moveCat(p.x, p.y)) hideHint(); else toast("고양이가 갈 수 없는 곳이에요");
       updateHud();
       return;
+    }
+    // 병영을 고른 상태에서 땅을 누르면 집결지(웨이 포인트) 옮기기
+    var sb = selected && selected.kind === "tower" ? game.towerByUid(selected.uid) : null;
+    if (sb && sb.type === "barracks") {
+      if (game.setRally(sb.uid, p.x, p.y)) { panelKey = ""; refreshPanel(); updateHud(); return; }
+      if (Math.hypot(p.x - sb.x, p.y - sb.y) <= DATA.towers.barracks.rallyRange) { toast("병사가 갈 수 없는 곳이에요"); return; }
     }
     hidePanel();
     updateHud();

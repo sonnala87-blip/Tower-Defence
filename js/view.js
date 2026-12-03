@@ -1093,6 +1093,7 @@
           self.burst(ev.x, ev.y, TC, 0.2, ev.special === "firework" ? 1.0 : 0.5);
           break;
         case "traps": break;
+        case "rally": self.ring(ev.x, ev.y, 0.5, 0xffffff, 0.45); self.burst(ev.x, ev.y, 0x90caf9, 0.2, 0.5); break;
         case "duelDashHit":
           self.burst(ev.x, ev.y, ev.kind === "dash" ? 0x90caf9 : 0xffe082, 0.5, 0.8);
           self.shake = Math.max(self.shake, ev.boss ? 0.45 : 0.2);

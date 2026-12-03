@@ -174,6 +174,22 @@ var server = http.createServer(function (req, res) {
   check("타워 카드 6종 + 고양이", tv.cards === 7, tv.cards);
   await tp.evaluate(function (u) { __td.select && __td.select({ kind: "tower", uid: u.support }); }, built);
   await tp.screenshot({ path: OUT + "/e07_trap_support.png" });
+  // 병영 고르고 땅을 눌러 집결지 옮기기
+  var rb = await tp.evaluate(function () {
+    var g = __td.game, b = g.build("barracks", 10, 3);
+    __td.select({ kind: "tower", uid: b.uid });
+    var s = __td.view.toScreen(11.5, 2.5, 0);
+    return { uid: b.uid, n: b.units.length, sx: s.x, sy: s.y };
+  });
+  await tp.mouse.click(rb.sx, rb.sy);
+  await tp.waitForTimeout(1500);
+  var rr = await tp.evaluate(function (uid) {
+    var b = __td.game.towerByUid(uid);
+    return { rally: [+b.rally.x.toFixed(1), +b.rally.y.toFixed(1)], manual: !!b.rally.manual, panel: !document.getElementById("panel").classList.contains("hidden"), units: b.units.length };
+  }, rb.uid);
+  check("병영 고르고 땅을 누르면 집결지가 옮겨짐", rr.manual && Math.abs(rr.rally[0] - 11.5) < 0.5 && Math.abs(rr.rally[1] - 2.5) < 0.5 && rr.panel, rr);
+  check("1단계 병영 병사 2명", rb.n === 2, rb.n);
+  await tp.screenshot({ path: OUT + "/e09_rally.png" });
   await tp.context().close();
 
   console.log("[모바일 가로 844×390]");

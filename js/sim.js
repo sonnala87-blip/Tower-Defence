@@ -280,6 +280,7 @@
       var sx = prev && !prev.dead ? prev.x : t.x, sy = prev && !prev.dead ? prev.y : t.y;
       var u = this.makeUnit(info.unit, t.uid, sx, sy);
       u.slot = i;
+      u.moving = !prev || prev.dead || prev.moving; // 새로 나온 병사는 집결지에 먼저 도착한 뒤 싸움
       u.homeX = t.rally.x + FORMATION[i][0];
       u.homeY = t.rally.y + FORMATION[i][1];
       if (prev && prev.dead) { u.dead = true; u.respawnAt = prev.respawnAt; }
@@ -287,6 +288,26 @@
       this.units.push(u);
     }
     old.forEach(function (u) { self.killUnit(u, true); });
+  };
+
+  // 집결지(웨이 포인트) 옮기기: 병영 사거리 안, 걸을 수 있는 땅
+  G.canRallyAt = function (t, x, y) {
+    var tx = Math.floor(x), ty = Math.floor(y);
+    return !!t && t.type === "barracks" && this.inBounds(tx, ty) && !this.isBlocked(tx, ty) && !this.towerAt(tx, ty) &&
+      dist(t.x, t.y, x, y) <= this.data.towers.barracks.rallyRange;
+  };
+  G.setRally = function (uid, x, y) {
+    var t = this.towerByUid(uid);
+    if (this.result || !this.canRallyAt(t, x, y)) return false;
+    t.rally = { x: x, y: y, inRange: true, manual: true };
+    t.units.forEach(function (u) {
+      u.homeX = x + FORMATION[u.slot][0]; u.homeY = y + FORMATION[u.slot][1];
+      u.engaged.forEach(function (e) { if (e.blockedBy === u) e.blockedBy = null; });
+      u.engaged = [];
+      u.moving = true; // 새 집결지에 먼저 도착
+    });
+    this.events.push({ type: "rally", tower: t, x: x, y: y });
+    return true;
   };
 
   G.makeUnit = function (kind, ownerUid, x, y) {
@@ -855,7 +876,7 @@
     var self = this;
     t.units.forEach(function (u) {
       if (u.dead && self.time >= u.respawnAt) {
-        u.dead = false; u.hp = u.maxHp; u.x = t.x; u.y = t.y; u.cd = 0;
+        u.dead = false; u.hp = u.maxHp; u.x = t.x; u.y = t.y; u.cd = 0; u.moving = true; // 집결지로 먼저
         self.events.push({ type: "respawn", unit: u });
       }
     });
