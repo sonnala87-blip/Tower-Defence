@@ -105,6 +105,10 @@ button.icon { padding: 0 10px; }
 .tw-cannon::after { top: 3px; width: 8px; height: 14px; background: #37474f; border-radius: 3px; transform: translateX(-20%) rotate(30deg); }
 .tw-magic::before { bottom: 0; width: 10px; height: 16px; background: #9575cd; border-radius: 2px; }
 .tw-magic::after { top: 0; width: 11px; height: 11px; background: #b388ff; border-radius: 50%; box-shadow: 0 0 8px #b388ff; }
+.tw-trap::before { bottom: 0; width: 22px; height: 11px; background: #bcaaa4; border-radius: 2px; border-top: 3px solid #6d4c41; }
+.tw-trap::after { top: 1px; width: 14px; height: 10px; border: 3px solid #9e9e9e; border-radius: 50%; border-bottom-color: transparent; box-sizing: border-box; }
+.tw-support::before { bottom: 0; width: 20px; height: 8px; background: #ffe0b2; border-radius: 50%; }
+.tw-support::after { top: 0; width: 13px; height: 10px; background: #ffb300; border-left: 2px solid #795548; transform: translateX(-30%); }
 .tw-cat::before { bottom: 0; width: 22px; height: 18px; background: #ffa726; border-radius: 50% 50% 45% 45%; }
 .tw-cat::after { display: none; }
 .ptip { font-size: 11px; color: var(--muted); margin-top: 6px; text-align: center; }
@@ -142,6 +146,8 @@ button.icon { padding: 0 10px; }
   #panel { max-height: calc(100% - 130px); }
   .hero-card .txt { display: flex; flex-direction: column; align-items: flex-start; }
   .hero-card .nm { font-size: 11px; }
+  .hero-card .tw { flex-shrink: 0; }
+  .hero-card.cat-card { width: auto; min-width: 104px; }
   #hint { top: 52px; font-size: 12px; }
   #panel { top: 52px; width: 200px; padding: 8px 10px; }
   .pstats { font-size: 12px; margin: 4px 0 6px; }
@@ -285,7 +291,7 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
 <div id="duelTop" class="hidden">
   <div class="dt-row"><b id="dBossName">보스</b><span id="dStagger" class="hidden">빈틈! 피해 +50%</span><span class="spacer"></span><span id="dTime"></span></div>
   <div class="dt-bar"><div id="dBossHp"></div></div>
-  <div class="dt-row small"><span>영웅 고양이</span><div class="dt-bar cat"><div id="dCatHp"></div></div></div>
+  <div class="dt-row small"><span>레온</span><div class="dt-bar cat"><div id="dCatHp"></div></div></div>
   <div class="dt-help">끌어서(또는 WASD) 이동 · F 평타 연타(3타 강타) · 빨간 원이 차오르면 피하기 · 피하면 보스에게 빈틈</div>
 </div>
 <div id="duelBar" class="hidden">
@@ -356,6 +362,12 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
       "tower.magic": { file: null },
       "tower.magic.2": { file: null },
       "tower.magic.3": { file: null },
+      "tower.trap": { file: null },
+      "tower.trap.2": { file: null },
+      "tower.trap.3": { file: null },
+      "tower.support": { file: null },
+      "tower.support.2": { file: null },
+      "tower.support.3": { file: null },
       // 특화 타워: tower.special.<특화 ID>
       "tower.special.ranger": { file: null },
       "tower.special.musket": { file: null },
@@ -369,6 +381,16 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
       "tower.special.earth": { file: null },
       "tower.special.light": { file: null },
       "tower.special.dark": { file: null },
+      "tower.special.spike": { file: null },
+      "tower.special.sticky": { file: null },
+      "tower.special.net": { file: null },
+      "tower.special.firework": { file: null },
+      "tower.special.cheese": { file: null },
+      "tower.special.cheer": { file: null },
+      "tower.special.watch": { file: null },
+      "tower.special.clinic": { file: null },
+      "tower.special.fish": { file: null },
+      "tower.special.starlight": { file: null },
 
       // 아군 유닛: unit.<종류> (병사 1~3단계는 없으면 unit.soldier 사용)
       "unit.cat": { file: "models/sample/cat_sample.glb", scale: 1.0 },   // 샘플 (블렌더 모델로 교체)
@@ -435,6 +457,8 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
       "tower.barracks": null,
       "tower.cannon": null,
       "tower.magic": null,
+      "tower.trap": null,
+      "tower.support": null,
       "unit.cat": null
     }
   };
@@ -511,6 +535,28 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
           { "cost": 110, "damage": 36, "interval": 1.35, "range": 3.2 }
         ],
         "specials": ["fire", "water", "earth", "light", "dark"]
+      },
+      "trap": {
+        "name": "함정 타워", "color": "#a1887f", "key": "5",
+        "desc": "사거리 안 길 위에 덫을 깔아요. 밟은 적은 잠깐 멈추고 피해를 입어요. 공중 적은 밟지 않아요. 길목에 두세요.",
+        "trap": true, "air": false, "dmgType": "physical", "trapRadius": 0.4,
+        "levels": [
+          { "cost": 90, "damage": 20, "range": 2.5, "traps": 2, "stop": 0.5, "rearm": 4 },
+          { "cost": 60, "damage": 30, "range": 2.5, "traps": 3, "stop": 0.6, "rearm": 4 },
+          { "cost": 90, "damage": 45, "range": 2.5, "traps": 4, "stop": 0.8, "rearm": 3 }
+        ],
+        "specials": ["spike", "sticky", "net", "firework", "cheese"]
+      },
+      "support": {
+        "name": "지원 타워", "color": "#ffb300", "key": "6",
+        "desc": "직접 공격하지 않고 반경 2칸 안 타워의 공격 속도와 병사·영웅의 방어력을 올려요. 같은 강화는 가장 센 것 하나만 적용돼요.",
+        "support": true,
+        "levels": [
+          { "cost": 120, "range": 2.0, "atkSpeed": 0.08, "unitArmor": 1 },
+          { "cost": 80,  "range": 2.0, "atkSpeed": 0.12, "unitArmor": 2 },
+          { "cost": 110, "range": 2.0, "atkSpeed": 0.16, "unitArmor": 3 }
+        ],
+        "specials": ["cheer", "watch", "clinic", "fish", "starlight"]
       }
     },
 
@@ -571,7 +617,56 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
         "desc": "저주: 3초간 이동 -25%, 받는 피해 +20%. 체력 12% 이하 적(보스 제외) 즉사.",
         "damage": 28, "interval": 1.5, "range": 3.2, "projectile": "curse", "curse": { "slow": 0.25, "vuln": 0.2, "duration": 3 }, "execute": 0.12,
         "ability": { "id": "blackhole", "name": "블랙홀", "cooldown": 18, "radius": 1.5, "duration": 2.5, "dps": 30,
-          "desc": "반경 1.5칸 적을 빨아들여 2.5초간 붙잡고 초당 30 피해" } }
+          "desc": "반경 1.5칸 적을 빨아들여 2.5초간 붙잡고 초당 30 피해" } },
+
+      // 함정 특화: 덫 4개, 3초마다 다시 장전. ★ 이름은 타워 고유 기술 (기획서)
+      "spike": { "base": "trap", "name": "가시 덫", "cost": 230, "color": "#8d6e63",
+        "desc": "밟으면 가시가 솟아 주변 적까지 60 피해 + 4초간 방어력 -3.",
+        "damage": 60, "range": 2.6, "traps": 4, "stop": 0.3, "rearm": 3, "trapRadius": 0.6, "multi": true, "armorShred": 3, "shredDuration": 4,
+        "ability": { "id": "spikeField", "name": "가시 밭", "cooldown": 14, "spots": 3, "radius": 0.6, "duration": 6, "dps": 25,
+          "desc": "사거리 안 길 3곳에 6초간 가시가 솟아 초당 25 피해" } },
+      "sticky": { "base": "trap", "name": "끈끈이 덫", "cost": 230, "color": "#c0ca33",
+        "desc": "밟은 적 3초간 이동 -60%. 작은 적(생쥐, 바퀴벌레)은 1.5초 제자리.",
+        "damage": 15, "range": 2.6, "traps": 4, "stop": 0, "rearm": 3, "slow": { "amount": 0.6, "duration": 3 }, "root": { "types": ["grunt", "swarm"], "duration": 1.5 },
+        "ability": { "id": "stickyBomb", "name": "끈끈이 폭탄", "cooldown": 15, "radius": 2.0, "stun": 2,
+          "desc": "반경 2칸에 끈끈이를 뿌려 주변 적 전부 2초 묶음" } },
+      "net": { "base": "trap", "name": "그물 덫", "cost": 230, "color": "#4db6ac",
+        "desc": "공중 적도 걸려요. 걸린 공중 적은 3초간 땅에 떨어져 포탄·병사에게 맞아요.",
+        "damage": 25, "range": 2.6, "traps": 4, "stop": 0.6, "rearm": 3, "catchAir": true, "ground": 3,
+        "ability": { "id": "skyNet", "name": "하늘 그물", "cooldown": 16, "ground": 4,
+          "desc": "사거리 안 공중 적 전체를 4초간 땅으로 떨어뜨림" } },
+      "firework": { "base": "trap", "name": "폭죽 덫", "cost": 230, "color": "#ff7043",
+        "desc": "밟으면 터져 반경 1칸에 70 피해 + 작은 적을 0.5칸 뒤로 튕겨냄.",
+        "damage": 70, "range": 2.6, "traps": 4, "stop": 0, "rearm": 3, "splash": 1.0, "knock": 0.5,
+        "ability": { "id": "chainPop", "name": "연쇄 폭죽", "cooldown": 15,
+          "desc": "깔린 덫이 모두 한꺼번에 터지고 곧바로 다시 장전" } },
+      "cheese": { "base": "trap", "name": "치즈 미끼 덫", "cost": 230, "color": "#ffd54f",
+        "desc": "쥐 제국 적이 밟으면 2초간 치즈를 갉아먹으며 멈춰요. 쥐가 아닌 적에게는 약한 피해만.",
+        "damage": 10, "range": 2.6, "traps": 4, "stop": 0, "rearm": 3, "ratStop": 2, "ratDamage": 30,
+        "ability": { "id": "cheeseFeast", "name": "치즈 잔치", "cooldown": 18, "radius": 2.0, "hold": 3, "bossHold": 1,
+          "desc": "길에 큰 치즈를 두어 반경 2칸 쥐를 3초간 모아 붙잡음 (보스는 1초)" } },
+
+      // 지원 특화: 3단계 강화(공속 +16%, 방어 +3)는 그대로. ★ 이름은 타워 고유 기술 (기획서)
+      "cheer": { "base": "support", "name": "응원단", "cost": 260, "color": "#ef5350",
+        "desc": "주변 타워 피해 +20%.", "range": 2.0, "atkSpeed": 0.16, "unitArmor": 3, "dmgBonus": 0.2,
+        "ability": { "id": "bigCheer", "name": "큰 함성", "cooldown": 16, "duration": 5,
+          "desc": "5초간 주변 타워 공격 속도 2배" } },
+      "watch": { "base": "support", "name": "망루", "cost": 260, "color": "#5c6bc0",
+        "desc": "주변 타워 사거리 +20%. 반경 3칸까지 내다봐요.", "range": 2.0, "atkSpeed": 0.16, "unitArmor": 3, "rangeBonus": 0.2, "sight": 3,
+        "ability": { "id": "flare", "name": "조명탄", "cooldown": 14, "duration": 6, "vuln": 0.2,
+          "desc": "6초간 반경 3칸 안 적이 받는 피해 +20%" } },
+      "clinic": { "base": "support", "name": "치료소", "cost": 260, "color": "#66bb6a",
+        "desc": "주변 병사·영웅 초당 체력 8 회복, 병영 부활 시간 -50%.", "range": 2.0, "atkSpeed": 0.16, "unitArmor": 3, "unitRegen": 8, "respawnCut": 0.5,
+        "ability": { "id": "churu", "name": "츄르 나눔", "cooldown": 18, "shield": 50, "shieldTime": 4,
+          "desc": "주변 아군 체력 전부 회복 + 4초 보호막 50" } },
+      "fish": { "base": "support", "name": "생선 가게", "cost": 260, "color": "#29b6f6",
+        "desc": "반경 안에서 처치한 적 골드 +25%, 웨이브 시작마다 골드 +15.", "range": 2.0, "atkSpeed": 0.16, "unitArmor": 3, "goldBonus": 0.25, "waveGold": 15,
+        "ability": { "id": "jackpot", "name": "대박 한 판", "cooldown": 0, "perWave": true, "duration": 10, "goldMult": 2,
+          "desc": "웨이브마다 한 번, 10초간 처치 골드 2배" } },
+      "starlight": { "base": "support", "name": "별빛 나눔탑", "cost": 260, "color": "#b39ddb",
+        "desc": "반경 안 타워 하나마다 각 타워 피해 +5% (최대 +30%). 마법 타워 ★ 재사용 -25%.", "range": 2.0, "atkSpeed": 0.16, "unitArmor": 3, "starDmg": 0.05, "starMax": 0.3, "magicCdr": 0.25,
+        "ability": { "id": "resonance", "name": "별빛 공명", "cooldown": 20,
+          "desc": "주변 타워들의 ★ 기술을 즉시 다시 쓸 수 있게 충전" } }
     },
 
     // 아군 유닛 (적이 공격할 수 있는 대상). cap = 동시에 막는 적 수
@@ -579,11 +674,11 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
       "soldier1":  { "name": "병사",   "hp": 60,  "armor": 2, "damage": 6,  "interval": 1.0, "range": 0.45, "cap": 1, "speed": 2.0, "color": "#90a4ae" },
       "soldier2":  { "name": "병사",   "hp": 90,  "armor": 3, "damage": 9,  "interval": 1.0, "range": 0.45, "cap": 1, "speed": 2.0, "color": "#78909c" },
       "soldier3":  { "name": "정예병", "hp": 130, "armor": 4, "damage": 12, "interval": 1.0, "range": 0.45, "cap": 1, "speed": 2.0, "color": "#546e7a" },
-      "archer":    { "name": "궁수",   "hp": 80,  "armor": 1, "damage": 22, "interval": 1.0, "range": 2.5,  "cap": 1, "speed": 2.0, "air": true, "color": "#43a047" },
+      "archer":    { "name": "궁수", "hp": 80,  "armor": 1, "damage": 22, "interval": 1.0, "range": 2.5,  "cap": 1, "speed": 2.0, "air": true, "color": "#43a047" },
       "berserker": { "name": "광전사", "hp": 160, "armor": 4, "damage": 26, "interval": 0.6, "range": 0.5,  "cap": 1, "speed": 2.2, "splash": 0.8, "color": "#e53935" },
       "paladin":   { "name": "성기사", "hp": 300, "armor": 9, "damage": 10, "interval": 1.0, "range": 0.45, "cap": 2, "speed": 1.8,
         "selfHeal": { "threshold": 0.5, "pct": 0.35, "cooldown": 7 }, "color": "#fdd835" },
-      "cat":       { "name": "영웅 고양이", "hp": 320, "armor": 4, "damage": 20, "interval": 0.8, "range": 0.5, "cap": 2, "speed": 2.6,
+      "cat":       { "name": "영웅 고양이 레온", "hp": 320, "armor": 4, "damage": 20, "interval": 0.8, "range": 0.5, "cap": 2, "speed": 2.6,
         "regen": 8, "respawn": 12, "guard": 1.2, "color": "#ffb74d" }
     },
 
@@ -592,28 +687,37 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
     "duel": {
       "triggerRange": 1.3, "intro": 2.8, "duration": 30, "slow": 0.35, "arenaRadius": 3.2, "bossBody": 0.55,
       "heroSpeedMult": 1.1, "heroDamageMult": 2,
-      "firstAttack": 2.2, "staggerTime": 2.5, "staggerBonus": 0.5, "staggerRange": 2.4, "retriggerDelay": 12,
+      "firstAttack": 2.2, "staggerTime": 2.5, "staggerBonus": 1.0, "staggerRange": 2.4, "retriggerDelay": 12,
+      // 오소리 족장 구르박 패턴 (1편 보스 패턴 이름). weak = 치고 나면 약점 노출(받는 피해 2배)
+      // target: hero(고양이 자리) / self(보스 주변) / scatter(고양이 주변 여러 곳) / line(보스→고양이 한 줄, 끝까지 돌진)
       "pattern": [
-        { "id": "slam", "name": "내려찍기", "target": "hero", "radius": 0.9, "warn": 1.1, "damage": 90, "interval": 2.4 },
-        { "id": "slam", "name": "내려찍기", "target": "hero", "radius": 0.9, "warn": 0.9, "damage": 90, "interval": 2.6 },
-        { "id": "wave", "name": "충격파",   "target": "self", "radius": 1.9, "warn": 1.4, "damage": 70, "interval": 3.2 }
+        { "id": "club",     "name": "몽둥이 휘두르기", "target": "hero",    "radius": 0.8, "warn": 0.8, "damage": 70,  "interval": 2.2 },
+        { "id": "slam",     "name": "대지 강타",       "target": "hero",    "radius": 1.0, "warn": 1.1, "damage": 90,  "interval": 2.6, "weak": true },
+        { "id": "rockrain", "name": "바위 비",         "target": "scatter", "radius": 0.6, "warn": 1.3, "damage": 60,  "interval": 2.8, "count": 4, "spread": 1.2 },
+        { "id": "club",     "name": "몽둥이 휘두르기", "target": "hero",    "radius": 0.8, "warn": 0.8, "damage": 70,  "interval": 2.2 },
+        { "id": "dash",     "name": "박치기 돌진",     "target": "line",    "radius": 0.55, "warn": 1.2, "damage": 100, "interval": 3.0, "weak": true }
       ],
+      "roar": { "name": "분노의 포효", "hpPct": 0.5, "attackUp": 0.3, "summon": "grunt", "count": 3, "warn": 1.0 },
+      "cheese": { "name": "치즈 먹기", "hpPct": 0.12, "healPct": 0.12, "warn": 1.6 },
       "attack": { "name": "평타", "key": "F", "cooldown": 0.32, "comboWindow": 0.75, "combo": [1, 1, 1.8], "reach": 1.1, "lunge": 0.4,
         "desc": "누를 때마다 1타·2타·3타(강타) 연속 베기" },
+      // 레온(돼냥, 전사)의 1편 기술
       "skills": {
-        "spin": { "name": "회전 베기",   "key": "Q", "cooldown": 5,   "radius": 1.3, "damage": 150, "desc": "주변 적 모두에게 150 피해" },
-        "dash": { "name": "구르기",      "key": "E", "cooldown": 2.5, "distance": 2.2, "time": 0.25, "invuln": 0.4, "desc": "이동 방향으로 굴러 공격을 피함 (잠깐 무적)" },
-        "roar": { "name": "용기의 함성", "key": "R", "cooldown": 14,  "radius": 2.5, "healPct": 0.35, "desc": "고양이와 주변 병사 체력 35% 회복" }
+        "spin":   { "name": "회전 베기",   "key": "Q", "cooldown": 5,  "radius": 1.3, "damage": 150, "desc": "빙글 돌며 주변 적 모두에게 150 피해" },
+        "charge": { "name": "돌진 베기",   "key": "E", "cooldown": 6,  "distance": 2.0, "time": 0.22, "width": 0.75, "damage": 120, "desc": "앞으로 쏜살같이 돌진하며 지나가는 적에게 120 피해" },
+        "roar":   { "name": "전투의 함성", "key": "R", "cooldown": 14, "radius": 2.5, "healPct": 0.2, "attackUp": 0.3, "buffTime": 6, "desc": "체력 20% 회복 + 6초간 공격 +30% (주변 병사도)" },
+        "dash":   { "name": "방패 돌진",   "key": "Space", "cooldown": 3, "distance": 1.8, "time": 0.25, "guard": 0.5, "guardCut": 0.8, "push": 0.5, "damage": 40,
+          "desc": "방패를 앞세워 돌진: 받는 피해 80% 감소, 부딪힌 보스를 밀치고 40 피해" }
       }
     },
 
     "enemies": {
-      "grunt":   { "name": "졸개",   "hp": 40,   "speed": 1.0, "armor": 0, "reward": 5,   "lifeDamage": 1,  "flying": false, "attack": 5,  "attackInterval": 1.0 },
-      "runner":  { "name": "질주자", "hp": 25,   "speed": 2.0, "armor": 0, "reward": 6,   "lifeDamage": 1,  "flying": false, "attack": 3,  "attackInterval": 0.8 },
-      "swarm":   { "name": "떼거지", "hp": 15,   "speed": 1.2, "armor": 0, "reward": 2,   "lifeDamage": 1,  "flying": false, "attack": 2,  "attackInterval": 0.8 },
-      "armored": { "name": "중갑병", "hp": 200,  "speed": 0.6, "armor": 5, "reward": 15,  "lifeDamage": 2,  "flying": false, "attack": 12, "attackInterval": 1.2 },
-      "flyer":   { "name": "비행체", "hp": 60,   "speed": 1.4, "armor": 0, "reward": 10,  "lifeDamage": 1,  "flying": true,  "attack": 0,  "attackInterval": 1.0 },
-      "boss":    { "name": "보스",   "hp": 1500, "speed": 0.5, "armor": 3, "reward": 100, "lifeDamage": 10, "flying": false, "attack": 40, "attackInterval": 1.5, "boss": true }
+      "grunt":   { "name": "생쥐", "rat": true, "hp": 40,   "speed": 1.0, "armor": 0, "reward": 5,   "lifeDamage": 1,  "flying": false, "attack": 5,  "attackInterval": 1.0 },
+      "runner":  { "name": "너구리 도둑", "hp": 25,   "speed": 2.0, "armor": 0, "reward": 6,   "lifeDamage": 1,  "flying": false, "attack": 3,  "attackInterval": 0.8 },
+      "swarm":   { "name": "바퀴벌레 떼", "hp": 15,   "speed": 1.2, "armor": 0, "reward": 2,   "lifeDamage": 1,  "flying": false, "attack": 2,  "attackInterval": 0.8 },
+      "armored": { "name": "쥐 방패병", "rat": true, "hp": 200,  "speed": 0.6, "armor": 5, "reward": 15,  "lifeDamage": 2,  "flying": false, "attack": 12, "attackInterval": 1.2 },
+      "flyer":   { "name": "흡혈박쥐", "hp": 60,   "speed": 1.4, "armor": 0, "reward": 10,  "lifeDamage": 1,  "flying": true,  "attack": 0,  "attackInterval": 1.0 },
+      "boss":    { "name": "오소리 족장 구르박", "hp": 1500, "speed": 0.5, "armor": 3, "reward": 100, "lifeDamage": 10, "flying": false, "attack": 40, "attackInterval": 1.5, "boss": true }
     },
 
     "waves": [
@@ -797,13 +901,50 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
   G.canAfford = function (type) { return this.gold >= this.buildCost(type); };
 
   // ---------------- 타워 스탯 ----------------
-  G.towerStats = function (t) {
+  G.rawStats = function (t) {
     var base = this.data.towers[t.type];
     var s = assign({}, base);
     delete s.levels; delete s.specials;
     if (t.special) assign(s, this.data.specials[t.special]);
     else assign(s, base.levels[t.level - 1]);
     s.name = t.special ? this.data.specials[t.special].name : base.name;
+    return s;
+  };
+
+  // 지원 타워 강화: (x, y) 를 반경 안에 둔 지원 타워들의 효과. 같은 종류는 가장 높은 것 하나만
+  G.auraAt = function (x, y, selfUid) {
+    var a = { atkSpeed: 0, unitArmor: 0, dmg: 0, range: 0, star: 0, magicCdr: 0, regen: 0, respawnCut: 0, gold: 0, haste: false }, self = this;
+    for (var i = 0; i < this.towers.length; i++) {
+      var sp = this.towers[i];
+      if (sp.type !== "support" || sp.uid === selfUid) continue;
+      var s = this.rawStats(sp);
+      if (dist(sp.x, sp.y, x, y) > s.range + 0.01) continue;
+      a.atkSpeed = Math.max(a.atkSpeed, s.atkSpeed || 0);
+      a.unitArmor = Math.max(a.unitArmor, s.unitArmor || 0);
+      a.dmg = Math.max(a.dmg, s.dmgBonus || 0);
+      a.range = Math.max(a.range, s.rangeBonus || 0);
+      a.magicCdr = Math.max(a.magicCdr, s.magicCdr || 0);
+      a.regen = Math.max(a.regen, s.unitRegen || 0);
+      a.respawnCut = Math.max(a.respawnCut, s.respawnCut || 0);
+      a.gold = Math.max(a.gold, s.goldBonus || 0);
+      if (sp.hasteUntil > this.time) a.haste = true;
+      if (s.starDmg) {
+        var n = this.towers.filter(function (o) { return o.type !== "support" && dist(sp.x, sp.y, o.x, o.y) <= s.range + 0.01; }).length;
+        a.star = Math.max(a.star, Math.min(s.starMax, n * s.starDmg));
+      }
+    }
+    return a;
+  };
+
+  G.towerStats = function (t) {
+    var s = this.rawStats(t);
+    if (t.type === "support" || t.type === "barracks") return s;
+    var a = this.auraAt(t.x, t.y, t.uid);
+    s.aura = a;
+    if (s.interval) s.interval = +(s.interval / (1 + a.atkSpeed) / (a.haste ? 2 : 1)).toFixed(3);
+    if (s.damage) s.damage = s.damage * (1 + a.dmg + a.star);
+    if (s.range && a.range) s.range = +(s.range * (1 + a.range)).toFixed(2);
+    if (s.ability && t.type === "magic" && a.magicCdr) { s.ability = assign({}, s.ability); s.ability.cooldown = Math.round(s.ability.cooldown * (1 - a.magicCdr)); }
     return s;
   };
 
@@ -827,7 +968,7 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
     var cost = this.buildCost(type);
     var t = {
       uid: this.uid++, type: type, tx: tx, ty: ty, x: tx + 0.5, y: ty + 0.5, level: 1, special: null,
-      cd: 0, abilityCd: 3, healCd: 0, invested: cost, aim: 0, units: []
+      cd: 0, abilityCd: 3, healCd: 0, invested: cost, aim: 0, units: [], traps: [], trapKey: "", hasteUntil: 0, blessWave: 0
     };
     this.gold -= cost;
     this.towers.push(t);
@@ -936,6 +1077,8 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
     u.dead = true;
     u.hp = 0;
     var respawn = u.kind === "cat" ? u.def.respawn : this.data.towers.barracks.respawn;
+    var owner = u.owner != null ? this.towerByUid(u.owner) : null;
+    if (owner) respawn *= 1 - this.auraAt(owner.x, owner.y).respawnCut; // 치료소: 부활 시간 단축
     u.respawnAt = this.time + respawn;
     self.events.push({ type: "unitDeath", unit: u });
   };
@@ -982,6 +1125,10 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
       catDeaths: 0
     };
     this.events.push({ type: "waveStart", wave: this.waveIndex });
+    // 생선 가게: 웨이브 시작마다 골드
+    var fishGold = 0;
+    this.towers.forEach(function (t) { if (t.special === "fish") fishGold += self.data.specials.fish.waveGold; });
+    if (fishGold) { this.gold += fishGold; this.events.push({ type: "fishGold", gold: fishGold }); }
     return true;
   };
 
@@ -1006,7 +1153,7 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
   G.effArmor = function (e) { return Math.max(0, e.armor - (e.shredUntil > this.time ? e.shred : 0)); };
   G.dmgMult = function (e) {
     var d = this.duel, stag = d && d.boss === e && d.staggerUntil > d.t ? this.data.duel.staggerBonus : 0;
-    return 1 + (e.vulnUntil > this.time ? e.vuln : 0) + (e.exposeUntil > this.time ? e.expose : 0) + stag;
+    return 1 + (e.vulnUntil > this.time ? e.vuln : 0) + (e.exposeUntil > this.time ? e.expose : 0) + (e.markUntil > this.time ? e.mark : 0) + stag;
   };
 
   G.damage = function (e, amount, type, opts) {
@@ -1025,9 +1172,28 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
   G.killEnemy = function (e) {
     if (e.dead) return;
     e.dead = true;
-    this.gold += e.reward;
+    var gold = e.reward, mult = 1 + this.auraAt(e.x, e.y).gold, self = this;
+    // 생선 가게 ★ 축복: 반경 안 처치 골드 2배
+    this.towers.forEach(function (t) {
+      if (t.special !== "fish" || !(t.blessUntil > self.time)) return;
+      var s = self.rawStats(t);
+      if (dist(t.x, t.y, e.x, e.y) <= s.range + 0.01) mult = Math.max(mult, (1 + s.goldBonus) * s.ability.goldMult);
+    });
+    gold = Math.round(gold * mult);
+    this.gold += gold;
     if (e.blockedBy) this.release(e);
-    this.events.push({ type: "kill", enemy: e, gold: e.reward });
+    this.events.push({ type: "kill", enemy: e, gold: gold });
+  };
+
+  // 아군 유닛이 피해를 받음: 지원 타워 방어력 + 보호막 먼저 깎임
+  G.unitArmor = function (u) { return (u.def.armor || 0) + this.auraAt(u.x, u.y).unitArmor; };
+  G.hurtUnit = function (u, amount) {
+    if (u.shield > 0 && u.shieldUntil > this.time) {
+      var take = Math.min(u.shield, amount);
+      u.shield -= take; amount -= take;
+    }
+    u.hp -= amount;
+    return amount;
   };
 
   G.release = function (e) {
@@ -1093,6 +1259,8 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
   G.updateTower = function (t, dt) {
     var s = this.towerStats(t);
     if (t.type === "barracks") return this.updateBarracks(t, s, dt);
+    if (t.type === "trap") { this.updateTraps(t, s, dt); this.tickAbility(t, s, dt); return; }
+    if (t.type === "support") { this.tickAbility(t, s, dt); return; }
 
     t.cd -= dt;
     if (t.cd <= 0) {
@@ -1122,13 +1290,83 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
       }
     }
 
-    if (s.ability) {
-      t.abilityCd -= dt;
-      // 보스전 중 보스 근처 타워는 능력을 아껴 둔다 (플레이어가 직접 발동)
-      var held = this.duel && dist(t.x, t.y, this.duel.boss.x, this.duel.boss.y) <= s.range + 0.3;
-      if (t.abilityCd <= 0 && !held && this.castAbility(t, s, s.ability)) t.abilityCd = s.ability.cooldown;
-      else if (t.abilityCd < 0) t.abilityCd = 0;
+    this.tickAbility(t, s, dt);
+  };
+
+  G.tickAbility = function (t, s, dt) {
+    if (!s.ability) return;
+    t.abilityCd -= dt;
+    // 보스전 중 보스 근처 타워는 능력을 아껴 둔다 (플레이어가 직접 발동)
+    var held = this.duel && dist(t.x, t.y, this.duel.boss.x, this.duel.boss.y) <= s.range + 0.3;
+    if (t.abilityCd <= 0 && !held && this.castAbility(t, s, s.ability)) t.abilityCd = s.ability.cooldown;
+    else if (t.abilityCd < 0) t.abilityCd = 0;
+  };
+
+  // ---------------- 함정 타워 ----------------
+  // 사거리 안 길 위에 덫을 고르게 깐다 (서로 0.8칸 이상 떨어지게, 타워에 가까운 곳부터)
+  G.layTraps = function (t, s) {
+    var cand = this.pathSamples.filter(function (p) { return dist(t.x, t.y, p.x, p.y) <= s.range; });
+    cand.sort(function (a, b) { return a.path - b.path || a.d - b.d; });
+    var picked = [], n = s.traps, gap = 0.8;
+    // 길을 따라 고르게: 후보 목록을 n 등분해서 각 구간 가운데부터 고름
+    for (var k = 0; k < n && cand.length; k++) {
+      var idx = Math.floor((k + 0.5) / n * cand.length);
+      for (var j = 0; j < cand.length; j++) {
+        var c = cand[(idx + j) % cand.length];
+        if (picked.every(function (p) { return dist(p.x, p.y, c.x, c.y) >= gap; })) { picked.push(c); break; }
+      }
     }
+    var old = t.traps || [];
+    t.traps = picked.map(function (p, i) { return { id: i, x: p.x, y: p.y, readyAt: old[i] ? old[i].readyAt : 0 }; });
+    t.trapKey = t.level + ":" + (t.special || "");
+    this.events.push({ type: "traps", tower: t });
+  };
+
+  G.updateTraps = function (t, s, dt) {
+    if (t.trapKey !== t.level + ":" + (t.special || "")) this.layTraps(t, s);
+    var self = this, r = s.trapRadius || 0.4;
+    t.traps.forEach(function (tr) {
+      if (tr.readyAt > self.time) return;
+      var list = self.enemiesNear(tr.x, tr.y, r, !!s.catchAir);
+      if (!list.length) return;
+      self.springTrap(t, s, tr, s.multi ? list : [list[0]]);
+    });
+  };
+
+  G.isRat = function (e) { return !!e.def.rat; };
+
+  // 덫 발동
+  G.springTrap = function (t, s, tr, list) {
+    var self = this;
+    tr.readyAt = this.time + s.rearm;
+    t.aim = Math.atan2(tr.x - t.x, tr.y - t.y);
+    if (s.splash) {
+      list = this.enemiesNear(tr.x, tr.y, s.splash, false);
+      this.events.push({ type: "explode", x: tr.x, y: tr.y, r: s.splash, color: 0xff7043 });
+    }
+    list.forEach(function (e) {
+      var dmg = s.damage, stop = s.stop || 0;
+      if (s.ratStop) { if (self.isRat(e)) { stop = s.ratStop; dmg = s.ratDamage; e.eatingUntil = self.time + s.ratStop; } }
+      if (stop && !e.boss) self.stun(e, stop);
+      else if (stop && e.boss) self.stun(e, stop * 0.4);
+      if (s.slow) { e.slowAmt = Math.max(e.slowUntil > self.time ? e.slowAmt : 0, s.slow.amount); e.slowUntil = self.time + s.slow.duration; }
+      if (s.root && s.root.types.indexOf(e.type) >= 0) self.stun(e, s.root.duration);
+      if (s.catchAir && e.flying) self.groundEnemy(e, s.ground);
+      if (s.knock && !e.boss && !e.def.armor && !e.flying) {
+        if (e.blockedBy) self.release(e);
+        e.d = Math.max(0, e.d - s.knock);
+      }
+      self.applyHit(e, dmg, s.dmgType || "physical", { armorShred: s.armorShred, shredDuration: s.shredDuration });
+    });
+    this.events.push({ type: "trap", tower: t, trap: tr, special: t.special, x: tr.x, y: tr.y });
+  };
+
+  // 공중 적을 잠시 땅으로 떨어뜨림 (그물): 그동안 지상 적처럼 맞고 막힘
+  G.groundEnemy = function (e, dur) {
+    if (!e.def.flying) return;
+    e.flying = false;
+    e.groundedUntil = Math.max(e.groundedUntil || 0, this.time + dur);
+    this.stun(e, Math.min(1, dur));
   };
 
   G.fireProjectile = function (t, s, target) {
@@ -1267,6 +1505,86 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
           e.heldUntil = self.time + a.duration; e.holdX = spot.x; e.holdY = spot.y;
         });
         break;
+      // ---- 함정 타워 ★ ----
+      case "spikeField":
+        var spots = (t.traps || []).slice();
+        if (!this.enemiesNear(t.x, t.y, s.range + 0.5, false).length || !spots.length) return false;
+        if (F) spots.sort(function (p, q) { return dist(p.x, p.y, F.x, F.y) - dist(q.x, q.y, F.x, F.y); });
+        spots.slice(0, a.spots).forEach(function (p) {
+          self.zones.push({ uid: self.uid++, kind: "spike", x: p.x, y: p.y, r: a.radius, dps: a.dps, until: self.time + a.duration });
+          self.events.push({ type: "zone", kind: "spike", x: p.x, y: p.y, r: a.radius, dur: a.duration });
+        });
+        spot = F || { x: t.x, y: t.y, r: s.range };
+        break;
+      case "stickyBomb":
+        spot = F || this.densest(t.x, t.y, s.range, a.radius, false);
+        if (!spot) return false;
+        this.enemiesNear(spot.x, spot.y, a.radius, false).forEach(function (e) { self.stun(e, a.stun); });
+        break;
+      case "skyNet":
+        list = this.enemiesNear(t.x, t.y, s.range, true).filter(function (e) { return e.flying; });
+        if (!list.length) return false;
+        list.forEach(function (e) { self.groundEnemy(e, a.ground); });
+        spot = { x: t.x, y: t.y, r: s.range };
+        break;
+      case "chainPop":
+        var armed = (t.traps || []).filter(function (tr) { return self.enemiesNear(tr.x, tr.y, 1.0, false).length; });
+        if (!armed.length) return false;
+        (t.traps || []).forEach(function (tr) {
+          self.springTrap(t, s, tr, self.enemiesNear(tr.x, tr.y, s.splash || 1, false));
+          tr.readyAt = self.time; // 터진 자리는 즉시 장전
+        });
+        spot = { x: t.x, y: t.y, r: s.range };
+        break;
+      case "cheeseFeast":
+        // 큰 치즈: 반경 안 쥐를 모아 붙잡음 (보스는 짧게)
+        var rats = this.enemiesNear(t.x, t.y, s.range + a.radius, false).filter(function (e) { return self.isRat(e) || e.boss; });
+        if (!rats.length) return false;
+        spot = F || this.densest(t.x, t.y, s.range, a.radius, false) || { x: rats[0].x, y: rats[0].y };
+        var held = 0;
+        this.enemiesNear(spot.x, spot.y, a.radius, false).forEach(function (e) {
+          if (e.boss) { self.stun(e, a.bossHold); held++; return; }
+          if (!self.isRat(e)) return;
+          if (e.blockedBy) self.release(e);
+          e.heldUntil = self.time + a.hold; e.holdX = spot.x; e.holdY = spot.y; e.eatingUntil = self.time + a.hold;
+          held++;
+        });
+        if (!held) return false;
+        break;
+      // ---- 지원 타워 ★ ----
+      case "bigCheer":
+        if (!this.enemiesNear(t.x, t.y, s.range + 3, true).length) return false;
+        t.hasteUntil = this.time + a.duration;
+        spot = { x: t.x, y: t.y, r: s.range };
+        break;
+      case "flare":
+        var sr = s.sight || s.range;
+        list = this.enemiesNear(t.x, t.y, sr, true);
+        if (!list.length) return false;
+        list.forEach(function (e) { e.mark = a.vuln; e.markUntil = self.time + a.duration; });
+        spot = { x: t.x, y: t.y, r: sr };
+        break;
+      case "churu":
+      case "resonance":
+        var allies = this.units.filter(function (u) { return !u.dead && u.kind !== "rock" && dist(t.x, t.y, u.x, u.y) <= s.range + 0.01; });
+        var hurt = allies.some(function (u) { return u.hp < u.maxHp * 0.7; });
+        var charge = a.id === "resonance" && this.towers.some(function (o) { return o !== t && o.abilityCd > 3 && o.type !== "support" && dist(t.x, t.y, o.x, o.y) <= s.range + 0.01; });
+        if (!hurt && !charge) return false;
+        if (a.id === "resonance" && !charge) return false;
+        if (a.id === "churu") allies.forEach(function (u) {
+          u.hp = u.maxHp;
+          u.shield = Math.max(u.shieldUntil > self.time ? u.shield : 0, a.shield); u.shieldUntil = self.time + a.shieldTime;
+        });
+        if (a.id === "resonance") this.towers.forEach(function (o) { if (o !== t && o.type !== "support" && dist(t.x, t.y, o.x, o.y) <= s.range + 0.01) o.abilityCd = 0; });
+        if (a.id === "churu" && allies.length) this.events.push({ type: "heal", tower: t, units: allies });
+        spot = { x: t.x, y: t.y, r: s.range };
+        break;
+      case "jackpot":
+        if (this.phase !== "wave" || t.blessWave === this.waveIndex || this.enemies.length < 4) return false;
+        t.blessWave = this.waveIndex;
+        t.blessUntil = this.time + a.duration;
+        spot = { x: t.x, y: t.y, r: s.range };
+        break;
       default:
         return false;
     }
@@ -1404,6 +1722,8 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
       }
     }
     if (def.regen && !u.engaged.length && !target) u.hp = Math.min(u.maxHp, u.hp + def.regen * dt);
+    var ar = this.auraAt(u.x, u.y).regen; // 치료소
+    if (ar && u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + ar * dt);
   };
 
   // ---------------- 보스전 (영웅 직접 조작) ----------------
@@ -1435,7 +1755,8 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
       combo: 0, lastAtk: -9, atkReadyAt: 0,
       arena: { x: boss.x, y: boss.y, r: cfg.arenaRadius },
       attacks: [], nextAttack: cfg.firstAttack, attackN: 0, cds: {},
-      dir: { x: 0, y: 0 }, moveTo: null, dashUntil: 0, dashX: 0, dashY: 0, invulnUntil: 0,
+      dir: { x: 0, y: 0 }, moveTo: null, dashUntil: 0, dashX: 0, dashY: 0, dashSpd: 0, dashKind: null, dashHit: [], guardUntil: 0, invulnUntil: 0,
+      atkUpUntil: 0, roared: !!boss.roared, cheeseDone: !!boss.cheeseDone, eat: null,
       staggerUntil: 0, catCd: 0, stats: { heroDamage: 0, hits: 0, dodges: 0, towerSkills: 0 }
     };
     this.events.push({ type: "duelStart", boss: boss });
@@ -1487,7 +1808,7 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
     c.facing = Math.atan2(dx, dy);
     var hit = dist(c.x, c.y, b.x, b.y) <= a.reach, dmg = 0;
     if (hit) {
-      dmg = this.damage(b, c.def.damage * cfg.heroDamageMult * a.combo[d.combo], "physical");
+      dmg = this.damage(b, c.def.damage * cfg.heroDamageMult * a.combo[d.combo] * this.heroAtkMult(), "physical");
       d.stats.heroDamage += dmg;
     }
     this.events.push({ type: "heroAttack", unit: c, target: b, combo: d.combo, last: d.combo === a.combo.length - 1, hit: hit, damage: dmg });
@@ -1502,24 +1823,43 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
     return { id: id, name: sk.name, key: sk.key, cooldown: sk.cooldown, left: left, ready: left <= 0 && !this.cat.dead && d.intro <= 0 };
   };
 
+  // 전투의 함성: 공격 +30%
+  G.heroAtkMult = function () {
+    var d = this.duel;
+    return d && d.atkUpUntil > d.t ? 1 + this.data.duel.skills.roar.attackUp : 1;
+  };
+
+  // 돌진(돌진 베기·방패 돌진) 방향: 이동 입력 → 탭 지점 → 보스 쪽
+  G.duelAimDir = function (towardBoss) {
+    var d = this.duel, c = this.cat, dx = d.dir.x, dy = d.dir.y;
+    if (!dx && !dy && d.moveTo) { dx = d.moveTo.x - c.x; dy = d.moveTo.y - c.y; }
+    if (!dx && !dy) { dx = towardBoss ? d.boss.x - c.x : c.x - d.boss.x; dy = towardBoss ? d.boss.y - c.y : c.y - d.boss.y; }
+    var l = Math.hypot(dx, dy) || 1;
+    return { x: dx / l, y: dy / l };
+  };
+
   G.duelSkill = function (id) {
     var d = this.duel, cfg = this.data.duel, sk = cfg.skills[id], c = this.cat, self = this;
     var st = this.duelSkillState(id);
     if (!st || !st.ready) return false;
     d.cds[id] = d.t + sk.cooldown;
     if (id === "spin") {
-      this.enemiesNear(c.x, c.y, sk.radius, false).forEach(function (e) { d.stats.heroDamage += self.damage(e, sk.damage, "physical"); });
-    } else if (id === "dash") {
-      var dx = d.dir.x, dy = d.dir.y;
-      if (!dx && !dy && d.moveTo) { dx = d.moveTo.x - c.x; dy = d.moveTo.y - c.y; }
-      if (!dx && !dy) { dx = c.x - d.boss.x; dy = c.y - d.boss.y; } // 입력이 없으면 보스 반대쪽으로 구르기
-      var l = Math.hypot(dx, dy) || 1;
-      d.dashX = dx / l; d.dashY = dy / l;
+      var mult = this.heroAtkMult();
+      this.enemiesNear(c.x, c.y, sk.radius, false).forEach(function (e) { d.stats.heroDamage += self.damage(e, sk.damage * mult, "physical"); });
+    } else if (id === "charge" || id === "dash") {
+      // 돌진 베기: 보스 쪽으로 파고들며 벰 / 방패 돌진: 입력 방향(없으면 보스 쪽)으로 방패를 앞세워 돌진
+      var dir = this.duelAimDir(true);
+      d.dashX = dir.x; d.dashY = dir.y;
       d.dashUntil = d.t + sk.time;
-      d.invulnUntil = d.t + sk.invuln;
+      d.dashSpd = sk.distance / sk.time;
+      d.dashKind = id;
+      d.dashHit = [];
+      if (id === "dash") d.guardUntil = d.t + sk.guard;
       d.moveTo = null;
+      c.facing = Math.atan2(dir.x, dir.y);
     } else if (id === "roar") {
       c.hp = Math.min(c.maxHp, c.hp + c.maxHp * sk.healPct);
+      d.atkUpUntil = d.t + sk.buffTime;
       this.units.forEach(function (u) {
         if (u !== c && !u.dead && u.kind !== "rock" && dist(u.x, u.y, c.x, c.y) <= sk.radius) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * sk.healPct);
       });
@@ -1564,7 +1904,8 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
 
     // 이동 (아레나 안, 보스 몸 안으로는 못 들어감)
     var spd = c.def.speed * cfg.heroSpeedMult, mx = 0, my = 0;
-    if (d.dashUntil > d.t) { mx = d.dashX; my = d.dashY; spd = cfg.skills.dash.distance / cfg.skills.dash.time; }
+    var dashing = d.dashUntil > d.t;
+    if (dashing) { mx = d.dashX; my = d.dashY; spd = d.dashSpd; }
     else if (d.dir.x || d.dir.y) { mx = d.dir.x; my = d.dir.y; }
     else if (d.moveTo) {
       var tx = d.moveTo.x - c.x, ty = d.moveTo.y - c.y, tl = Math.hypot(tx, ty);
@@ -1580,38 +1921,116 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
       c.x = nx; c.y = ny;
       c.walking = true;
     } else c.walking = false;
-    c.facing = Math.atan2(b.x - c.x, b.y - c.y);
+    if (!dashing) c.facing = Math.atan2(b.x - c.x, b.y - c.y);
     c.homeX = c.x; c.homeY = c.y;
 
+    // 돌진 중 부딪힘: 돌진 베기는 지나가는 적을 벰, 방패 돌진은 보스를 밀치고 멈춤
+    if (dashing) {
+      var sk = cfg.skills[d.dashKind], reach = d.dashKind === "charge" ? sk.width : cfg.bossBody + 0.25;
+      this.enemiesNear(c.x, c.y, reach, false).forEach(function (e) {
+        if (d.dashHit.indexOf(e) >= 0) return;
+        d.dashHit.push(e);
+        var dealt = self.damage(e, sk.damage * self.heroAtkMult(), "physical");
+        d.stats.heroDamage += dealt;
+        self.events.push({ type: "duelDashHit", kind: d.dashKind, x: e.x, y: e.y, boss: e === b });
+        if (d.dashKind === "dash" && e === b) {
+          var px = b.x - c.x, py = b.y - c.y, pl = Math.hypot(px, py) || 1, nbx = b.x + px / pl * sk.push, nby = b.y + py / pl * sk.push;
+          var ox = nbx - d.arena.x, oy = nby - d.arena.y, ol = Math.hypot(ox, oy), lim = d.arena.r - 0.6;
+          if (ol > lim) { nbx = d.arena.x + ox / ol * lim; nby = d.arena.y + oy / ol * lim; }
+          b.x = nbx; b.y = nby;
+          d.dashUntil = d.t;
+        }
+      });
+    }
     // 자동 공격 설정: 고양이 평타 / 주변 타워 능력
     if (this.duelOpts.autoHero && d.atkReadyAt <= d.t && dist(c.x, c.y, b.x, b.y) <= cfg.attack.reach + cfg.attack.lunge) this.duelAttack();
     if (this.duelOpts.autoTowers) this.duelTowers().forEach(function (x) { if (x.ready) self.duelTowerSkill(x.uid); });
 
     // 보스 공격: 예고 원 → 잠시 뒤 피해. 피하면 보스가 비틀거려 받는 피해 증가
-    if (d.staggerUntil <= d.t) d.nextAttack -= dt;
+    // 분노의 포효: 체력 절반 아래로 처음 내려가면 공격 +30% + 부하 생쥐 소환
+    if (!d.roared && cfg.roar && b.hp <= b.maxHp * cfg.roar.hpPct) {
+      d.roared = b.roared = true;
+      b.rage = cfg.roar.attackUp;
+      for (var ri = 0; ri < cfg.roar.count; ri++) this.summonNear(b, cfg.roar.summon, ri);
+      d.nextAttack = Math.max(d.nextAttack, cfg.roar.warn);
+      this.events.push({ type: "duelRoar", boss: b, name: cfg.roar.name });
+    }
+    // 치즈 먹기: 체력이 아주 낮으면 한 번, 잠시 뒤 회복 (그 사이 약점이 되면 못 먹음)
+    if (!d.cheeseDone && cfg.cheese && b.hp <= b.maxHp * cfg.cheese.hpPct && !d.eat) {
+      d.cheeseDone = b.cheeseDone = true;
+      d.eat = { at: d.t + cfg.cheese.warn };
+      d.nextAttack = Math.max(d.nextAttack, cfg.cheese.warn + 0.4);
+      this.events.push({ type: "duelCheese", boss: b, name: cfg.cheese.name, phase: "start" });
+    }
+    if (d.eat && d.eat.at <= d.t) {
+      var ok = d.staggerUntil <= d.t;
+      if (ok) b.hp = Math.min(b.maxHp, b.hp + b.maxHp * cfg.cheese.healPct);
+      d.eat = null;
+      this.events.push({ type: "duelCheese", boss: b, name: cfg.cheese.name, phase: ok ? "eat" : "stopped" });
+    }
+
+    // 보스 공격: 예고 원 → 잠시 뒤 피해. 피하면 보스가 비틀거림. 대지 강타·박치기 돌진은 치고 나면 약점 노출
+    if (d.staggerUntil <= d.t && !d.eat) d.nextAttack -= dt;
     if (d.nextAttack <= 0) {
       var p = cfg.pattern[d.attackN % cfg.pattern.length];
       d.attackN++;
-      var at = p.target === "self" ? { x: b.x, y: b.y } : { x: c.x, y: c.y };
-      var a = { id: p.id, name: p.name, x: at.x, y: at.y, r: p.radius, start: d.t, at: d.t + p.warn, damage: p.damage };
-      d.attacks.push(a);
+      var spots = [];
+      if (p.target === "self") spots.push({ x: b.x, y: b.y });
+      else if (p.target === "scatter") {
+        spots.push({ x: c.x, y: c.y });
+        for (var si = 1; si < p.count; si++) {
+          var ang = si / (p.count - 1) * Math.PI * 2 + d.t, rr = p.spread * (0.6 + 0.4 * ((si * 37) % 10) / 10);
+          spots.push({ x: c.x + Math.cos(ang) * rr, y: c.y + Math.sin(ang) * rr });
+        }
+      } else if (p.target === "line") {
+        // 보스 → 고양이 방향으로 아레나 끝까지 한 줄
+        var lx = c.x - b.x, ly = c.y - b.y, ll = Math.hypot(lx, ly) || 1, len = Math.min(d.arena.r * 1.6, ll + 1.2);
+        for (var li = 1; li * p.radius * 1.4 <= len; li++) spots.push({ x: b.x + lx / ll * li * p.radius * 1.4, y: b.y + ly / ll * li * p.radius * 1.4 });
+      } else spots.push({ x: c.x, y: c.y });
+      var group = { hit: false };
+      spots.forEach(function (sp, k) {
+        var a = { id: p.id, name: p.name, x: sp.x, y: sp.y, r: p.radius, start: d.t, at: d.t + p.warn + (p.target === "scatter" ? k * 0.12 : 0),
+          damage: p.damage, weak: !!p.weak, group: group, first: k === 0, last: k === spots.length - 1, line: p.target === "line" ? spots : null };
+        d.attacks.push(a);
+        self.events.push({ type: "duelTelegraph", attack: a, boss: b, first: k === 0 });
+      });
       d.nextAttack = p.interval;
-      this.events.push({ type: "duelTelegraph", attack: a, boss: b });
     }
     d.attacks = d.attacks.filter(function (a) {
       if (a.at > d.t) return true;
-      var hit = !c.dead && dist(c.x, c.y, a.x, a.y) <= a.r && d.invulnUntil <= d.t;
+      var hit = !c.dead && !a.group.hit && dist(c.x, c.y, a.x, a.y) <= a.r && d.invulnUntil <= d.t, taken = 0;
       if (hit) {
-        c.hp -= Math.max(1, a.damage - c.def.armor);
+        a.group.hit = true;
+        var raw = a.damage * (1 + (b.rage || 0)) - self.unitArmor(c);
+        if (d.guardUntil > d.t) raw *= 1 - cfg.skills.dash.guardCut; // 방패 돌진 중엔 피해 80% 감소
+        taken = Math.max(1, raw);
+        self.hurtUnit(c, taken);
         d.stats.hits++;
         if (c.hp <= 0) self.killUnit(c, false);
-      } else if (dist(c.x, c.y, b.x, b.y) <= cfg.staggerRange) {
-        d.stats.dodges++;
-        d.staggerUntil = d.t + cfg.staggerTime;
       }
-      self.events.push({ type: "duelImpact", attack: a, hit: hit, stagger: !hit && d.staggerUntil > d.t, boss: b });
+      if (a.last && a.line) { // 박치기 돌진: 줄 끝까지 달려감 (아레나 안)
+        var ex = a.x - d.arena.x, ey = a.y - d.arena.y, el = Math.hypot(ex, ey), lim = d.arena.r - 0.6;
+        b.x = el > lim ? d.arena.x + ex / el * lim : a.x; b.y = el > lim ? d.arena.y + ey / el * lim : a.y;
+      }
+      if (a.last) {
+        if (a.weak) d.staggerUntil = d.t + cfg.staggerTime; // 치고 나면 헐떡이며 약점 노출
+        else if (!a.group.hit && dist(c.x, c.y, b.x, b.y) <= cfg.staggerRange) { d.stats.dodges++; d.staggerUntil = d.t + cfg.staggerTime; }
+        if (!a.group.hit) d.stats.dodges += a.weak ? 1 : 0;
+      }
+      self.events.push({ type: "duelImpact", attack: a, hit: hit, dmg: taken, guard: hit && d.guardUntil > d.t, stagger: a.last && d.staggerUntil > d.t, boss: b });
       return false;
     });
+  };
+
+  // 보스 곁에 부하 소환 (분노의 포효)
+  G.summonNear = function (b, type, i) {
+    var path = b.path;
+    this.spawn({ enemy: type, path: this.paths.indexOf(path) });
+    var e = this.enemies[this.enemies.length - 1];
+    e.d = Math.max(0, b.d - 0.4 - i * 0.35);
+    var p = pointAt(e.path, e.d);
+    e.x = p.x; e.y = p.y;
+    return e;
   };
 
   // 디버그: 고양이 바로 앞 길에 보스 소환
@@ -1651,6 +2070,7 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
       var e = this.enemies[i];
       if (e.dead) continue;
       if (e.blockedBy && (e.blockedBy.dead || e.blockedBy.removed)) e.blockedBy = null;
+      if (e.def.flying && !e.flying && e.groundedUntil <= this.time) { e.flying = true; if (e.blockedBy) this.release(e); } // 그물에서 풀려 다시 날아오름
       var stunned = e.stunUntil > this.time, held = e.heldUntil > this.time;
       if (held) {
         var k = Math.min(1, dt * 4);
@@ -1673,7 +2093,7 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
         if (!inDuel && e.atkCd <= 0 && dist(e.x, e.y, b.x, b.y) <= 0.75 && e.def.attack > 0) {
           e.atkCd = e.def.attackInterval;
           if (b.kind === "rock") b.hp -= 1;
-          else b.hp -= Math.max(1, e.def.attack - b.def.armor);
+          else this.hurtUnit(b, Math.max(1, e.def.attack - this.unitArmor(b)));
           this.events.push({ type: "enemyAttack", enemy: e, unit: b });
           if (b.hp <= 0) {
             if (b.kind === "rock") { this.killUnit(b, true); this.events.push({ type: "rockBreak", unit: b }); }
@@ -1696,7 +2116,7 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
     this.zones = this.zones.filter(function (z) { return z.until > self.time; });
     this.zones.forEach(function (z) {
       self.enemiesNear(z.x, z.y, z.r, z.kind === "hole").forEach(function (en) {
-        self.damage(en, z.dps * dt, "magic");
+        self.damage(en, z.dps * dt, z.kind === "spike" ? "physical" : "magic");
         if (z.kind === "fire" && z.burn && en.burnUntil <= self.time && !en.dead) {
           en.burnUntil = self.time + z.burn.duration;
           en.burnRate = en.maxHp * z.burn.pct / z.burn.duration;
@@ -2566,6 +2986,42 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
         g.userData.ring = ring;
       }
       topY = orb.position.y;
+    } else if (type === "trap") {
+      // 함정 타워: 낮은 덫 창고 + 덫을 던지는 작은 투석 팔
+      var shed = this.part(new THREE.BoxGeometry(0.6, 0.28 + level * 0.04, 0.56), 0xbcaaa4, 0.05);
+      shed.position.y = 0.14 + (0.28 + level * 0.04) / 2;
+      var lid = this.part(new THREE.BoxGeometry(0.66, 0.06, 0.62), sp ? accent : 0x6d4c41, 0.05);
+      lid.position.y = 0.14 + 0.28 + level * 0.04 + 0.03;
+      body.add(shed, lid);
+      var ty0 = 0.14 + 0.28 + level * 0.04 + 0.06;
+      var arm = this.part(new THREE.BoxGeometry(0.06, 0.06, 0.5), 0x5d4037, 0.12);
+      arm.position.set(0, 0.12, -0.05); arm.rotation.x = -0.6;
+      var cup2 = this.part(new THREE.SphereGeometry(0.09, 8, 6), sp ? accent : 0x9e9e9e, 0.08);
+      cup2.position.set(0, 0.26, 0.17);
+      head.add(arm, cup2);
+      // 앞쪽에 덫 견본 (특화마다 다른 모양)
+      var sample = this.makeTrapMesh(special, true);
+      sample.position.set(0.28, 0.14, 0.32); sample.scale.setScalar(0.6);
+      body.add(sample);
+      head.position.y = ty0;
+      topY = ty0 + 0.3;
+    } else if (type === "support") {
+      // 지원 타워: 둥근 단 + 깃대 + 큰 깃발 + 빛나는 고리
+      var dais = this.part(new THREE.CylinderGeometry(0.34, 0.38, 0.18 + level * 0.03, 10), 0xffe0b2, 0.05);
+      dais.position.y = 0.14 + (0.18 + level * 0.03) / 2;
+      var mast = this.part(new THREE.CylinderGeometry(0.03, 0.035, 0.85 + level * 0.06, 6), 0x795548, 0.15);
+      mast.position.y = 0.14 + 0.18 + (0.85 + level * 0.06) / 2;
+      var banner = this.part(new THREE.BoxGeometry(0.34, 0.24, 0.02), sp ? accent : 0xffb300, 0.08);
+      banner.position.set(0.18, 0.14 + 0.18 + 0.85 + level * 0.06 - 0.16, 0);
+      var knob = this.part(new THREE.SphereGeometry(0.06, 8, 6), 0xffd54f, 0.1);
+      knob.position.y = 0.14 + 0.18 + 0.85 + level * 0.06 + 0.03;
+      body.add(dais, mast, banner, knob);
+      g.userData.flag = banner;
+      var halo = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.025, 4, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(sp ? accent : "#ffd54f"), transparent: true, opacity: 0.8 }));
+      halo.rotation.x = Math.PI / 2; halo.position.y = 0.2;
+      body.add(halo);
+      g.userData.halo = halo;
+      topY = knob.position.y;
     }
     body.add(head);
     g.add(body);
@@ -2577,6 +3033,48 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
     // 단계 표시 (별)
     this.addPips(g, special ? 3 : level, special ? accent : 0xffd54f);
     g.userData.isTower = true;
+    return g;
+  };
+
+  // 길 위의 덫 하나 (특화마다 모양이 다름). preview = 타워 앞 견본
+  var TRAP_COLOR = { spike: 0x8d6e63, sticky: 0xc0ca33, net: 0x4db6ac, firework: 0xff7043, cheese: 0xffd54f };
+  View.prototype.makeTrapMesh = function (special, preview) {
+    var g = new THREE.Group(), c = TRAP_COLOR[special] || 0x9e9e9e;
+    if (special === "spike") {
+      var pad = this.part(new THREE.CylinderGeometry(0.22, 0.24, 0.04, 8), 0x6d4c41, 0.04); pad.position.y = 0.02; g.add(pad);
+      for (var i = 0; i < 5; i++) {
+        var sp = this.part(new THREE.ConeGeometry(0.045, 0.16, 4), 0xeceff1, 0.1), a = i / 5 * Math.PI * 2;
+        sp.position.set(Math.cos(a) * 0.11, 0.1, Math.sin(a) * 0.11); g.add(sp);
+      }
+    } else if (special === "sticky") {
+      var blob = this.part(new THREE.SphereGeometry(0.22, 10, 6), c, 0.05); blob.scale.y = 0.25; blob.position.y = 0.03; g.add(blob);
+      var drop = this.part(new THREE.SphereGeometry(0.06, 8, 6), 0xf0f4c3, 0.08); drop.position.set(0.06, 0.07, -0.04); g.add(drop);
+    } else if (special === "net") {
+      var ring = this.part(new THREE.TorusGeometry(0.2, 0.025, 4, 14), 0x00897b, 0.12); ring.rotation.x = Math.PI / 2; ring.position.y = 0.03; g.add(ring);
+      for (var j = -1; j <= 1; j++) {
+        var bar = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.012, 0.015), this.mat(c)); bar.position.set(0, 0.035, j * 0.1); g.add(bar);
+        var bar2 = bar.clone(); bar2.rotation.y = Math.PI / 2; bar2.position.set(j * 0.1, 0.035, 0); g.add(bar2);
+      }
+    } else if (special === "firework") {
+      for (var k = 0; k < 3; k++) {
+        var tube = this.part(new THREE.CylinderGeometry(0.05, 0.05, 0.2, 8), k === 1 ? 0xffeb3b : c, 0.08), ka = k / 3 * Math.PI * 2;
+        tube.position.set(Math.cos(ka) * 0.07, 0.1, Math.sin(ka) * 0.07); g.add(tube);
+      }
+      var fuse = this.part(new THREE.CylinderGeometry(0.01, 0.01, 0.12, 4), 0x212121, 0.2); fuse.position.y = 0.25; fuse.rotation.z = 0.4; g.add(fuse);
+    } else if (special === "cheese") {
+      var wedge = this.part(new THREE.CylinderGeometry(0.2, 0.2, 0.14, 3), c, 0.06); wedge.position.y = 0.07; g.add(wedge);
+      [[0.05, 0.12, 0.02], [-0.06, 0.1, -0.05]].forEach(function (h) {
+        var hole = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), new THREE.MeshBasicMaterial({ color: 0xf9a825 })); hole.position.set(h[0], h[1], h[2]); g.add(hole);
+      });
+    } else {
+      // 기본 덫: 톱니 달린 집게
+      var jaw = this.part(new THREE.TorusGeometry(0.17, 0.03, 4, 12), 0x9e9e9e, 0.12); jaw.rotation.x = Math.PI / 2; jaw.position.y = 0.03; g.add(jaw);
+      for (var n = 0; n < 6; n++) {
+        var tooth = this.part(new THREE.ConeGeometry(0.03, 0.08, 3), 0xcfd8dc, 0.1), na = n / 6 * Math.PI * 2;
+        tooth.position.set(Math.cos(na) * 0.17, 0.07, Math.sin(na) * 0.17); g.add(tooth);
+      }
+      var plate = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.02, 8), this.mat(0xffca28)); plate.position.y = 0.03; g.add(plate);
+    }
     return g;
   };
 
@@ -3041,7 +3539,11 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
         case "unitAttack": if (!(game.duel && ev.unit === game.cat)) act(self.unitMeshes[ev.unit.uid], "attack"); break;
         case "enemyAttack": act(self.enemyMeshes[ev.enemy.uid], "attack"); break;
         case "duelStart": self.bossHeight = null; break;
-        case "duelTelegraph": m = self.enemyMeshes[ev.boss.uid]; if (m && m.userData.anim) m.userData.anim.trigger(ev.attack.id === "wave" ? "skill" : "attack"); break;
+        case "duelTelegraph":
+          if (!ev.first) break;
+          m = self.enemyMeshes[ev.boss.uid];
+          if (m && m.userData.anim) m.userData.anim.trigger(ev.attack.id === "rockrain" || ev.attack.id === "dash" ? "skill" : "attack");
+          break;
         case "duelImpact":
           act(self.enemyMeshes[ev.boss.uid], "slam", true);
           self.ring(ev.attack.x, ev.attack.y, ev.attack.r, ev.hit ? 0xff5252 : 0xffffff, 0.4);
@@ -3061,10 +3563,29 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
         case "duelSkill":
           act(self.unitMeshes[game.cat.uid], "skill", true);
           if (ev.id === "spin") { if (!self.spriteFx("fx.shockwave", ev.x, ev.y, null, ev.r * 2)) self.ring(ev.x, ev.y, ev.r, 0xffe082, 0.35, 0.3); }
-          else if (ev.id === "dash") self.ring(ev.x, ev.y, 0.45, 0xffffff, 0.3);
+          else if (ev.id === "dash") { self.ring(ev.x, ev.y, 0.45, 0x90caf9, 0.3); self.burst(ev.x, ev.y, 0x90caf9, 0.4, 0.6); }
+          else if (ev.id === "charge") { self.ring(ev.x, ev.y, 0.5, 0xffe082, 0.3); self.burst(ev.x, ev.y, 0xffffff, 0.3, 0.6); }
           else if (!self.spriteFx("fx.heal", ev.x, ev.y, 0.5, 1.4)) { self.ring(ev.x, ev.y, ev.r, 0x76ff03, 0.6); self.burst(ev.x, ev.y, 0x76ff03, 0.5, 0.8); }
           break;
         case "zone": break;
+        case "trap":
+          act(self.towerMeshes[ev.tower.uid], "attack");
+          var TC = { spike: 0xeceff1, sticky: 0xc0ca33, net: 0x4db6ac, firework: 0xff7043, cheese: 0xffd54f }[ev.special] || 0xbdbdbd;
+          self.burst(ev.x, ev.y, TC, 0.2, ev.special === "firework" ? 1.0 : 0.5);
+          break;
+        case "traps": break;
+        case "duelDashHit":
+          self.burst(ev.x, ev.y, ev.kind === "dash" ? 0x90caf9 : 0xffe082, 0.5, 0.8);
+          self.shake = Math.max(self.shake, ev.boss ? 0.45 : 0.2);
+          break;
+        case "duelRoar":
+          m = self.enemyMeshes[ev.boss.uid]; act(m, "skill", true);
+          self.ring(ev.boss.x, ev.boss.y, 2.2, 0xff5252, 0.7, 0.2); self.shake = 1;
+          break;
+        case "duelCheese":
+          if (ev.phase === "start") self.burst(ev.boss.x, ev.boss.y, 0xffd54f, 0.9, 0.9);
+          else if (ev.phase === "eat") { if (!self.spriteFx("fx.heal", ev.boss.x, ev.boss.y, 0.8, 1.6)) self.burst(ev.boss.x, ev.boss.y, 0x76ff03, 0.8, 1.2); }
+          break;
         case "beam":
           tw = self.towerMeshes[ev.tower.uid];
           var top = tw ? tw.userData.topY : 1;
@@ -3089,6 +3610,15 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
             case "barrage": break;
             case "blackhole": break;
             case "headshot": break;
+            case "spikeField": case "chainPop": self.ring(ev.x, ev.y, ev.r, 0xff7043, 0.5); break;
+            case "stickyBomb": self.disc(ev.x, ev.y, ev.r, 0xc0ca33, 2, 0.4); self.ring(ev.x, ev.y, ev.r, 0xdce775, 0.5); break;
+            case "skyNet": self.ring(ev.x, ev.y, ev.r, 0x4db6ac, 0.7, 1.0); break;
+            case "cheeseFeast": self.disc(ev.x, ev.y, ev.r, 0xffd54f, 3, 0.3); self.burst(ev.x, ev.y, 0xffd54f, 0.3, 1.4); break;
+            case "bigCheer": self.ring(ev.x, ev.y, ev.r, 0xef5350, 0.6, 0.5); self.burst(ev.x, ev.y, 0xffcdd2, 1.0, 1.0); break;
+            case "flare": self.pillar(ev.x, ev.y, 0xfff9c4, 0.2, 0.6); self.disc(ev.x, ev.y, ev.r, 0xfff59d, 1.0, 0.25); break;
+            case "churu": self.ring(ev.x, ev.y, ev.r, 0x76ff03, 0.6); break;
+            case "jackpot": self.burst(ev.x, ev.y, 0xffd700, 1.0, 1.6); self.ring(ev.x, ev.y, ev.r, 0xffd700, 0.8); break;
+            case "resonance": self.ring(ev.x, ev.y, ev.r, 0xb39ddb, 0.8, 0.3); self.pillar(ev.x, ev.y, 0xd1c4e9, 0.25, 0.6); break;
           }
           break;
       }
@@ -3117,6 +3647,29 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
       if (m.userData.orb) { m.userData.orb.rotation.y += dt * 1.5; m.userData.orb.position.y += Math.sin(t * 3) * 0.002; }
       if (m.userData.ring) m.userData.ring.rotation.z += dt * 2;
       if (m.userData.flag) m.userData.flag.rotation.y = Math.sin(t * 4) * 0.3;
+      if (m.userData.halo) {
+        var hasted = tw.hasteUntil > game.time;
+        m.userData.halo.rotation.z += dt * (hasted ? 6 : 1.2);
+        m.userData.halo.scale.setScalar(1 + Math.sin(t * (hasted ? 12 : 3)) * (hasted ? 0.25 : 0.06));
+      }
+      // 함정 타워: 길 위의 덫 (장전 중이면 납작하고 흐리게)
+      if (tw.type === "trap") {
+        var tk = tw.trapKey + ":" + tw.traps.length;
+        if (m.userData.trapKey !== tk) {
+          if (m.userData.trapGroup) m.remove(m.userData.trapGroup);
+          var tg = new THREE.Group();
+          tw.traps.forEach(function (tr) { var tm = self.makeTrapMesh(tw.special, false); tm.position.set(tr.x - tw.x, 0.01, tr.y - tw.y); tg.add(tm); });
+          m.add(tg);
+          m.userData.trapGroup = tg; m.userData.trapKey = tk;
+        }
+        tw.traps.forEach(function (tr, i) {
+          var tm = m.userData.trapGroup.children[i];
+          if (!tm) return;
+          var ready = tr.readyAt <= game.time;
+          var sy = ready ? 1 : 0.35 + 0.4 * Math.max(0, 1 - (tr.readyAt - game.time) / 3);
+          tm.scale.set(1, tm.scale.y + (sy - tm.scale.y) * Math.min(1, dt * 10), 1);
+        });
+      }
     });
     Object.keys(this.towerMeshes).forEach(function (k) {
       if (!alive[k]) { self.scene.remove(self.towerMeshes[k]); delete self.towerMeshes[k]; }
@@ -3144,9 +3697,7 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
         } else self.pose(m, dt, { walking: u.walking, facing: u.facing || 0, time: t });
         self.checkHit(m, u.hp, dt);
       }
-      // 보스전 무적(구르기) 중 깜빡임
-      if (u === game.cat && game.duel) body.visible = !(game.duel.invulnUntil > game.duel.t && Math.floor(t * 20) % 2);
-      else body.visible = true;
+      body.visible = true;
       self.setHp(m, u.hp / u.maxHp, u.kind === "rock" || u.kind === "cat");
       if (u === game.cat && game.duel) m.userData.hp.bg.visible = m.userData.hp.fg.visible = false; // 보스전: 화면 위 체력바 사용
     });
@@ -3188,7 +3739,8 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
       var stag = !!(duelBoss && game.duel.staggerUntil > game.duel.t);
       m.userData.stun.visible = (stunned && !frozen) || stag;
       if (m.userData.stun.visible) m.userData.stun.rotation.z += dt * 6;
-      var status = frozen ? 0xe1f5fe : e.burnUntil > gt ? 0xff8a65 : e.vulnUntil > gt ? 0xba68c8 : e.exposeUntil > gt || stag ? 0xfff176 : windup > 0.05 ? 0xff1744 : null;
+      var status = frozen ? 0xe1f5fe : e.burnUntil > gt ? 0xff8a65 : e.vulnUntil > gt ? 0xba68c8 : e.exposeUntil > gt || stag ? 0xfff176 : windup > 0.05 ? 0xff1744 :
+        e.eatingUntil > gt ? 0xffe082 : e.def.flying && !e.flying ? 0x80cbc4 : e.markUntil > gt ? 0xfff9c4 : e.slowUntil > gt && e.slowAmt >= 0.5 ? 0xdce775 : null;
       if (an) {
         an.setState(moving ? "walk" : "idle");
         m.userData.tint0 = status;
@@ -3214,7 +3766,7 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
     game.zones.forEach(function (z) {
       alive[z.uid] = true;
       var m = self.zoneMeshes[z.uid];
-      if (!m && self.assets && self.assets.hasFx(z.kind === "fire" ? "fx.fireZone" : "fx.blackhole")) {
+      if (!m && (z.kind === "fire" || z.kind === "hole") && self.assets && self.assets.hasFx(z.kind === "fire" ? "fx.fireZone" : "fx.blackhole")) {
         var zf = self.assets.makeFx(z.kind === "fire" ? "fx.fireZone" : "fx.blackhole");
         m = new THREE.Group();
         zf.object.scale.set(z.r * 2, zf.ground ? 1 : z.r * 2, z.r * 2);
@@ -3230,10 +3782,17 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
       if (!m) {
         m = new THREE.Group();
         var disc = new THREE.Mesh(new THREE.CircleGeometry(z.r, 28).rotateX(-Math.PI / 2),
-          new THREE.MeshBasicMaterial({ color: z.kind === "fire" ? 0xff7043 : 0x311b92, transparent: true, opacity: 0.45, depthWrite: false }));
+          new THREE.MeshBasicMaterial({ color: z.kind === "fire" ? 0xff7043 : z.kind === "spike" ? 0x6d4c41 : 0x311b92, transparent: true, opacity: 0.45, depthWrite: false }));
         disc.position.y = 0.05;
         m.add(disc);
-        if (z.kind === "fire") {
+        if (z.kind === "spike") {
+          for (var si = 0; si < 9; si++) {
+            var sa = si / 9 * Math.PI * 2, sr = z.r * (si % 3 === 0 ? 0.15 : 0.6);
+            var spk = new THREE.Mesh(self.spikeGeo || (self.spikeGeo = new THREE.ConeGeometry(0.06, 0.3, 4)), new THREE.MeshBasicMaterial({ color: 0xeceff1 }));
+            spk.position.set(Math.cos(sa) * sr, 0.15, Math.sin(sa) * sr);
+            m.add(spk);
+          }
+        } else if (z.kind === "fire") {
           for (var i = 0; i < 7; i++) {
             var a = i / 7 * Math.PI * 2, rr = z.r * (0.25 + (i % 3) * 0.25);
             var f = new THREE.Mesh(self.flameGeo || (self.flameGeo = new THREE.ConeGeometry(0.1, 0.35, 4)), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffab00 : 0xff3d00 }));
@@ -3251,7 +3810,10 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
         self.zoneMeshes[z.uid] = m;
         self.scene.add(m);
       }
-      m.children.forEach(function (c, i) { if (i > 0 && z.kind === "fire") c.scale.y = 0.7 + Math.abs(Math.sin(t * 10 + i)) * 0.6; });
+      m.children.forEach(function (c, i) {
+        if (i > 0 && z.kind === "fire") c.scale.y = 0.7 + Math.abs(Math.sin(t * 10 + i)) * 0.6;
+        if (i > 0 && z.kind === "spike") c.scale.y = 0.5 + Math.abs(Math.sin(t * 7 + i * 1.7)) * 0.8;
+      });
       if (z.kind === "hole") m.rotation.y += dt * 4;
     });
     Object.keys(this.zoneMeshes).forEach(function (k) {
@@ -3528,14 +4090,29 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
       if (u.splash) parts.push("광역 공격");
       if (u.selfHeal) parts.push("체력 50% 아래에서 자가 치유");
       parts.push("쓰러지면 " + DATA.towers.barracks.respawn + "초 뒤 다시 나옴");
+    } else if (t.type === "trap") {
+      parts.push(statLine("덫", s.traps + "개") + " · " + statLine("피해", Math.round(s.damage)) + " · " + statLine("장전", s.rearm + "초") + " · " + statLine("사거리", s.range));
+      parts.push(s.stop ? "밟은 적 " + s.stop + "초 멈춤" + (s.catchAir ? " · 공중 적도 걸림" : " · 지상만") : (s.catchAir ? "공중 적도 걸림" : "지상 적만 밟음"));
+    } else if (t.type === "support") {
+      parts.push(statLine("반경", s.range + "칸") + " · 주변 타워 " + statLine("공격 속도", "+" + Math.round(s.atkSpeed * 100) + "%") + " · 병사·영웅 " + statLine("방어", "+" + s.unitArmor));
+      parts.push("직접 공격하지 않아요. 같은 강화는 가장 센 것 하나만 적용");
     } else {
       parts.push(statLine("피해", Math.round(s.damage)) + " · " + statLine("간격", s.interval + "s") + " · " + statLine("사거리", s.range));
       parts.push((s.dmgType === "magic" ? "방어력 무시" : "물리 피해") + (s.air ? " · 공중 공격" : " · 지상만"));
+      var au = s.aura;
+      if (au && (au.atkSpeed || au.dmg || au.star || au.range)) {
+        var bits = [];
+        if (au.atkSpeed) bits.push("공속 +" + Math.round(au.atkSpeed * 100) + "%");
+        if (au.haste) bits.push("큰 함성 2배");
+        if (au.dmg + au.star) bits.push("피해 +" + Math.round((au.dmg + au.star) * 100) + "%");
+        if (au.range) bits.push("사거리 +" + Math.round(au.range * 100) + "%");
+        parts.push('<span class="abil">지원 받는 중</span> ' + bits.join(" · "));
+      }
     }
     if (t.special) parts.push(esc(DATA.specials[t.special].desc));
     if (s.ability) {
-      var cd = t.abilityCd > 0 ? " (" + Math.ceil(t.abilityCd) + "초)" : " (준비됨)";
-      parts.push('<span class="abil">★ ' + esc(s.ability.name) + cd + "</span> " + esc(s.ability.desc) + ", " + s.ability.cooldown + "초마다");
+      var cd = s.ability.perWave ? (t.blessWave === game.waveIndex && game.waveIndex ? " (이번 웨이브 사용함)" : " (준비됨)") : t.abilityCd > 0 ? " (" + Math.ceil(t.abilityCd) + "초)" : " (준비됨)";
+      parts.push('<span class="abil">★ ' + esc(s.ability.name) + cd + "</span> " + esc(s.ability.desc) + (s.ability.perWave ? "" : ", " + s.ability.cooldown + "초마다"));
     }
     return parts.join("<br>");
   }
@@ -3579,7 +4156,7 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
       }
       html += '<button data-act="sell" class="sell">철거 +' + game.sellValue(t) + "G</button>";
       $("pBtns").innerHTML = html;
-      $("pTip").textContent = t.type === "barracks" ? "병사는 가까운 길목에 모여 적을 막아요" : "";
+      $("pTip").textContent = t.type === "barracks" ? "병사는 가까운 길목에 모여 적을 막아요" : t.type === "trap" ? "덫은 사거리 안 길 위에 저절로 깔려요" : t.type === "support" ? "반경 안에 타워를 모아 지으면 좋아요" : "";
     }
     // 골드에 따라 버튼 활성화
     Array.prototype.forEach.call($("pBtns").querySelectorAll("button"), function (b) {
@@ -3785,7 +4362,7 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
 
   // ---------- 보스전 (영웅 고양이 직접 조작) ----------
   // 이동: 화면 아무 곳이나 눌러 끌기(가상 조이스틱) 또는 WASD·방향키. 방향은 카메라 기준.
-  // 스킬: Q 회전 베기, E·Space 구르기, R 함성, 1~4 주변 타워 능력
+  // 스킬 (레온의 1편 기술): Q 회전 베기, E 돌진 베기, R 전투의 함성, Space 방패 돌진, 1~4 주변 타워 능력
   var DUEL = DATA.duel;
   var SKILL_IDS = DUEL ? Object.keys(DUEL.skills) : [];
   var keys = {};
@@ -3812,7 +4389,7 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
       '</b><span class="dcombo"></span><span class="dcd"></span></button>';
     SKILL_IDS.forEach(function (id) {
       var sk = DUEL.skills[id];
-      html += '<button class="dskill" data-skill="' + id + '" title="' + esc(sk.desc) + '"><span class="dk">' + esc(sk.key) + (id === "dash" ? "·Space" : "") +
+      html += '<button class="dskill" data-skill="' + id + '" title="' + esc(sk.desc) + '"><span class="dk">' + esc(sk.key) + "" +
         '</span><b>' + esc(sk.name) + '</b><span class="dcd"></span></button>';
     });
     $("dSkills").innerHTML = html;
@@ -3960,9 +4537,13 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
         var msg = { win: "보스를 물리쳤어요!", timeout: "시간 종료! 보스가 다시 움직여요", catDown: "고양이가 쓰러졌어요" }[ev.reason];
         if (msg) toast(msg);
       }
-      else if (ev.type === "duelImpact" && ev.hit) floater(game.cat.x, game.cat.y, 0.9, "-" + Math.max(1, ev.attack.damage - game.cat.def.armor), "#ff5252");
-      else if (ev.type === "duelImpact" && ev.stagger) floater(ev.boss.x, ev.boss.y, 1.6, "빈틈!", "#fff176");
-      else if (ev.type === "duelTelegraph") floater(ev.boss.x, ev.boss.y, 1.8, ev.attack.name, "#ff8a80");
+      else if (ev.type === "duelImpact" && ev.hit) floater(game.cat.x, game.cat.y, 0.9, (ev.guard ? "막음 -" : "-") + Math.round(ev.dmg), ev.guard ? "#90caf9" : "#ff5252");
+      else if (ev.type === "duelImpact" && ev.stagger) floater(ev.boss.x, ev.boss.y, 1.6, "약점!", "#fff176");
+      else if (ev.type === "duelTelegraph" && ev.first) floater(ev.boss.x, ev.boss.y, 1.8, ev.attack.name, "#ff8a80");
+      else if (ev.type === "duelRoar") { floater(ev.boss.x, ev.boss.y, 2.0, ev.name + "!", "#ff5252"); toast("구르박이 화났어요! 부하가 몰려와요"); }
+      else if (ev.type === "duelCheese") floater(ev.boss.x, ev.boss.y, 1.8, ev.phase === "start" ? ev.name + "…" : ev.phase === "eat" ? "냠냠 회복" : "치즈를 놓쳤어요!", ev.phase === "stopped" ? "#fff176" : "#ffd54f");
+      else if (ev.type === "duelSkill") floater(ev.x, ev.y, 1.3, ev.name, "#ffe082");
+      else if (ev.type === "fishGold") toast("생선 가게 +" + ev.gold + "G");
       else if (ev.type === "earlyBonus") toast("일찍 부르기 +" + ev.gold + "G");
       else if (ev.type === "end") {
         var r = ev.result;
@@ -4005,7 +4586,7 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
   }
   window.addEventListener("resize", layout);
   window.addEventListener("orientationchange", function () { setTimeout(layout, 200); });
-  window.__td = { view: view, newGame: newGame, get paused() { return paused; } };
+  window.__td = { view: view, newGame: newGame, select: function (x) { select(x); }, get paused() { return paused; } };
 
   view.hudMargins = { top: $("topbar").offsetHeight, bottom: $("roster").offsetHeight };
   game = new TDSim.Game(DATA, currentMap);
@@ -4013,7 +4594,7 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
   view.buildBoard(game);
   window.__td.game = game;
   updateHud();
-  var INTRO = "길 옆 풀밭에 타워를 지어 마을을 지켜요.\n타워는 3단계까지 올린 뒤 특화 타워로 전직해요.\n영웅 고양이는 언제든 끌어서 옮길 수 있어요.\n보스가 고양이와 마주치면 보스전! 고양이를 직접 조작해요.\nPC: 1~4 타워, C 고양이, Space 웨이브 시작";
+  var INTRO = "길 옆 풀밭에 타워를 지어 마을을 지켜요.\n타워는 3단계까지 올린 뒤 특화 타워로 전직해요.\n영웅 고양이는 언제든 끌어서 옮길 수 있어요.\n보스가 고양이와 마주치면 보스전! 고양이를 직접 조작해요.\nPC: 1~6 타워, C 고양이, Space 웨이브 시작";
 
   // 블렌더 에셋 불러오기 (assets/manifest.js). 없거나 실패한 것은 도형 모델로 대체
   var assets = window.TDAssets && window.ASSET_MANIFEST ? new TDAssets(window.ASSET_MANIFEST) : null;

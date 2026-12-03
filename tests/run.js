@@ -35,6 +35,132 @@ console.log("[기본 규칙]");
   check("웨이브 진행", g.waveIndex >= 1 && !g.result);
 })();
 
+console.log("[함정 타워 · 지원 타워]");
+function spawnAt(g, type, tr) {
+  // 덫 바로 앞 길 위에 적을 놓음
+  g.spawn({ enemy: type, path: 0 });
+  var e = g.enemies[g.enemies.length - 1], best = null, bd = Infinity;
+  g.pathSamples.forEach(function (s) { if (s.path !== 0) return; var d = Sim.dist(s.x, s.y, tr.x, tr.y); if (d < bd) { bd = d; best = s; } });
+  e.d = best.d; var p = Sim.pointAt(e.path, e.d); e.x = p.x; e.y = p.y;
+  return e;
+}
+function trapTower(special) {
+  var g = new Sim.Game(DATA, "plains");
+  g.gold += 99999;
+  g.cat.x = g.cat.homeX = 0.5; g.cat.y = g.cat.homeY = 8.5; // 고양이는 멀리
+  var t = g.build("trap", 4, 3);
+  if (special) { g.upgrade(t.uid); g.upgrade(t.uid); g.specialize(t.uid, special); }
+  g.update(1 / 60);
+  return { g: g, t: t };
+}
+(function () {
+  var r = trapTower(null), g = r.g, t = r.t;
+  check("함정 타워 건설 (90G)", !!t && DATA.towers.trap.levels[0].cost === 90);
+  check("사거리 안 길 위에 덫 2개", t.traps.length === 2 && t.traps.every(function (tr) { return g.isPath(Math.floor(tr.x), Math.floor(tr.y)) && Sim.dist(t.x, t.y, tr.x, tr.y) <= 2.5; }), t.traps);
+  var e = spawnAt(g, "grunt", t.traps[0]), hp = e.hp;
+  g.update(1 / 60);
+  check("덫을 밟으면 피해 + 멈춤", e.hp < hp && e.stunUntil > g.time, { hp: e.hp, stun: e.stunUntil - g.time });
+  check("밟은 덫은 다시 장전될 때까지 쉼", t.traps[0].readyAt > g.time);
+  var f = spawnAt(g, "flyer", t.traps[1]), fh = f.hp;
+  g.update(1 / 60);
+  check("공중 적은 덫을 밟지 않음", f.hp === fh);
+  g.upgrade(t.uid); g.upgrade(t.uid); g.update(1 / 60);
+  check("3단계 덫 4개", t.traps.length === 4);
+  check("특화 5종", DATA.towers.trap.specials.length === 5 && g.upgradeInfo(t).options.length === 5);
+})();
+(function () {
+  var r = trapTower("spike"), g = r.g, t = r.t;
+  var a = spawnAt(g, "armored", t.traps[0]), b = spawnAt(g, "armored", t.traps[0]);
+  g.update(1 / 60);
+  check("가시 덫: 여러 마리를 한 번에 + 방어력 감소", a.hp < a.maxHp && b.hp < b.maxHp && g.effArmor(a) < a.armor);
+  t.abilityCd = 0; g.update(1 / 60);
+  check("가시 밭: 길 위에 가시 지역", g.zones.filter(function (z) { return z.kind === "spike"; }).length === 3);
+
+  r = trapTower("sticky"); g = r.g; t = r.t;
+  var e = spawnAt(g, "runner", r.t.traps[0]);
+  g.update(1 / 60);
+  check("끈끈이 덫: 이동 -60%", e.slowAmt === 0.6 && e.slowUntil > g.time);
+  var m = spawnAt(g, "grunt", r.t.traps[1]); g.update(1 / 60);
+  check("끈끈이 덫: 생쥐는 제자리", m.stunUntil - g.time > 1);
+
+  r = trapTower("net"); g = r.g; t = r.t;
+  var f = spawnAt(g, "flyer", t.traps[0]);
+  g.update(1 / 60);
+  check("그물 덫: 공중 적이 땅으로 떨어짐", !f.flying && f.groundedUntil > g.time);
+  t.traps = []; t.abilityCd = 999;
+  run(g, 3.5);
+  check("그물에서 풀리면 다시 날아오름", f.dead || f.flying);
+
+  r = trapTower("firework"); g = r.g; t = r.t;
+  var s1 = spawnAt(g, "swarm", t.traps[0]), d0 = s1.d;
+  g.update(1 / 60);
+  check("폭죽 덫: 터지며 피해 + 작은 적을 뒤로", s1.dead || s1.d < d0);
+
+  r = trapTower("cheese"); g = r.g; t = r.t;
+  var rat = spawnAt(g, "grunt", t.traps[0]), run1 = spawnAt(g, "runner", t.traps[1]);
+  g.update(1 / 60);
+  check("치즈 미끼 덫: 쥐는 2초간 멈춤", rat.dead || rat.stunUntil - g.time > 1.8);
+  check("치즈 미끼 덫: 쥐가 아니면 약한 피해만", run1.stunUntil <= g.time && run1.maxHp - run1.hp <= 10 + 1e-6);
+  var ab = DATA.specials.cheese.ability;
+  check("함정 ★ 기술 이름은 타워 고유 이름", ["spike", "sticky", "net", "firework", "cheese"].map(function (k) { return DATA.specials[k].ability.name; }).join(",") === "가시 밭,끈끈이 폭탄,하늘 그물,연쇄 폭죽,치즈 잔치");
+})();
+(function () {
+  var g = new Sim.Game(DATA, "plains");
+  g.gold += 99999;
+  var arrow = g.build("arrow", 4, 3), base = g.towerStats(arrow).interval;
+  var sup = g.build("support", 5, 3);
+  check("지원 타워 건설 (120G)", !!sup && DATA.towers.support.levels[0].cost === 120);
+  check("지원: 주변 타워 공격 속도 +8%", Math.abs(g.towerStats(arrow).interval - base / 1.08) < 0.002, [base, g.towerStats(arrow).interval]);
+  var far = g.build("arrow", 10, 4);
+  check("지원: 반경 밖 타워는 그대로", g.towerStats(far).interval === base);
+  var bar = g.build("barracks", 5, 4);
+  var u = bar.units[0];
+  check("지원: 주변 병사 방어력 +1", g.unitArmor(u) === u.def.armor + 1);
+  var sup2 = g.build("support", 4, 4);
+  g.upgrade(sup2.uid); g.upgrade(sup2.uid);
+  check("같은 강화는 가장 센 것 하나만 (+16%)", Math.abs(g.towerStats(arrow).interval - base / 1.16) < 0.002);
+  check("지원 특화 5종", g.upgradeInfo(sup2).options.length === 5);
+  g.specialize(sup2.uid, "cheer");
+  var dmg0 = DATA.towers.arrow.levels[0].damage;
+  check("응원단: 주변 타워 피해 +20%", Math.abs(g.towerStats(arrow).damage - dmg0 * 1.2) < 1e-6);
+  sup2.hasteUntil = g.time + 5;
+  check("큰 함성: 공격 속도 2배", Math.abs(g.towerStats(arrow).interval - base / 1.16 / 2) < 0.002);
+  check("지원 ★ 기술 이름은 타워 고유 이름", ["cheer", "watch", "clinic", "fish", "starlight"].map(function (k) { return DATA.specials[k].ability.name; }).join(",") === "큰 함성,조명탄,츄르 나눔,대박 한 판,별빛 공명");
+})();
+(function () {
+  var g = new Sim.Game(DATA, "plains");
+  g.gold += 99999;
+  var sup = g.build("support", 5, 3); g.upgrade(sup.uid); g.upgrade(sup.uid); g.specialize(sup.uid, "fish");
+  var gold0 = g.gold;
+  g.startWave();
+  check("생선 가게: 웨이브 시작 골드 +15", g.gold === gold0 + 15);
+  var e = spawnAt(g, "grunt", { x: 5.5, y: 3.5 });
+  var gb = g.gold; g.damage(e, 9999, "magic");
+  check("생선 가게: 반경 안 처치 골드 +25%", g.gold - gb === Math.round(DATA.enemies.grunt.reward * 1.25), g.gold - gb);
+  sup.blessUntil = g.time + 10;
+  var e2 = spawnAt(g, "grunt", { x: 5.5, y: 3.5 }); gb = g.gold; g.damage(e2, 9999, "magic");
+  check("대박 한 판: 처치 골드 2배", g.gold - gb === Math.round(DATA.enemies.grunt.reward * 1.25 * 2), g.gold - gb);
+
+  var g2 = new Sim.Game(DATA, "plains");
+  g2.gold += 99999;
+  var cl = g2.build("support", 5, 3); g2.upgrade(cl.uid); g2.upgrade(cl.uid); g2.specialize(cl.uid, "clinic");
+  var bar = g2.build("barracks", 5, 4), u = bar.units[0];
+  u.x = u.homeX = 5.5; u.y = u.homeY = 4.5; u.hp = 10;
+  g2.updateUnit(u, 1);
+  check("치료소: 주변 병사 초당 8 회복", u.hp >= 18 - 1e-6, u.hp);
+  g2.killUnit(u, false);
+  check("치료소: 병영 부활 시간 -50%", Math.abs(u.respawnAt - g2.time - DATA.towers.barracks.respawn * 0.5) < 1e-6);
+
+  var g3 = new Sim.Game(DATA, "plains");
+  g3.gold += 99999;
+  var st = g3.build("support", 5, 3); g3.upgrade(st.uid); g3.upgrade(st.uid); g3.specialize(st.uid, "starlight");
+  var m = g3.build("magic", 4, 3); g3.upgrade(m.uid); g3.upgrade(m.uid); g3.specialize(m.uid, "fire");
+  g3.build("arrow", 6, 3);
+  check("별빛 나눔탑: 타워 수만큼 피해 +5%", Math.abs(g3.towerStats(m).damage - DATA.specials.fire.damage * 1.1) < 1e-6, g3.towerStats(m).damage);
+  check("별빛 나눔탑: 마법 타워 ★ 재사용 -25%", g3.towerStats(m).ability.cooldown === Math.round(DATA.specials.fire.ability.cooldown * 0.75));
+  check("원본 데이터는 바뀌지 않음", DATA.specials.fire.ability.cooldown === 14);
+})();
+
 console.log("[보스전]");
 function duelGame(keepIntro) {
   var g = new Sim.Game(DATA, "plains");
@@ -86,23 +212,87 @@ function duelGame(keepIntro) {
   check("아레나 안으로 제한", Sim.dist(g.cat.x, g.cat.y, d.arena.x, d.arena.y) <= d.arena.r + 1e-6);
 })();
 (function () {
-  // 예고 공격: 맞으면 피해, 구르기(무적)로 피하면 보스 빈틈
+  // 예고 공격: 맞으면 피해, 옆으로 피하면 보스 빈틈
   var r = duelGame(), g = r.g, d = g.duel, c = g.cat;
-  var hit = 0, dodge = 0;
-  g.cat.hp = g.cat.maxHp;
-  run(g, 3.5, function () { events(g).forEach(function (e) { if (e.type === "duelImpact") { if (e.hit) hit++; else dodge++; } }); });
-  check("가만히 있으면 내려찍기에 맞음", hit >= 1 && c.hp < c.maxHp, { hit: hit, hp: c.hp });
-  // 다음 공격 직전에 구르기
+  var hit = 0;
+  c.hp = c.maxHp;
+  run(g, 3.5, function () { events(g).forEach(function (e) { if (e.type === "duelImpact" && e.hit) hit++; }); });
+  check("가만히 있으면 몽둥이 휘두르기에 맞음", hit >= 1 && c.hp < c.maxHp, { hit: hit, hp: c.hp });
+  // 예고 원이 뜨면 옆으로 걸어서 피함
   var dodged = false, stag = false;
-  for (var i = 0; i < 60 * 8 && g.duel; i++) {
+  for (var i = 0; i < 60 * 25 && g.duel && !stag; i++) {
     var a = d.attacks[0];
-    if (a && a.at - d.t < 0.1 && g.duelSkillState("dash").ready) g.duelSkill("dash");
+    if (a && !a.weak && a.at - d.t < 0.6) {
+      var ox = c.x - a.x, oy = c.y - a.y, ol = Math.hypot(ox, oy);
+      if (ol < 0.05) { ox = -(d.boss.y - c.y); oy = d.boss.x - c.x; ol = Math.hypot(ox, oy) || 1; }
+      g.duelDir(ox / ol, oy / ol);
+    } else g.duelDir(0, 0);
+    c.hp = c.maxHp;
     g.update(1 / 60);
-    events(g).forEach(function (e) { if (e.type === "duelImpact" && !e.hit) { dodged = true; if (e.stagger) stag = true; } });
-    if (stag) break;
+    events(g).forEach(function (e) { if (e.type === "duelImpact" && !e.hit && !e.attack.weak) { dodged = true; if (e.stagger) stag = true; } });
   }
-  check("구르기 무적으로 공격 회피", dodged);
-  check("가까이서 피하면 보스 빈틈 (받는 피해 증가)", stag && g.dmgMult(r.boss) > 1.4, { stag: stag, mult: g.dmgMult(r.boss) });
+  g.duelDir(0, 0);
+  check("예고 원 밖으로 피하면 공격 회피", dodged);
+  check("가까이서 피하면 보스 약점 (받는 피해 2배)", stag && g.dmgMult(r.boss) >= 1.99, { stag: stag, mult: g.dmgMult(r.boss) });
+})();
+(function () {
+  // 1편 보스 패턴: 대지 강타 뒤 약점, 바위 비 여러 곳, 박치기 돌진 한 줄
+  var names = DATA.duel.pattern.map(function (p) { return p.name; });
+  check("구르박 패턴 이름이 1편 그대로", ["몽둥이 휘두르기", "대지 강타", "바위 비", "박치기 돌진"].every(function (n) { return names.indexOf(n) >= 0; }), names);
+  check("보스 이름: 오소리 족장 구르박", DATA.enemies.boss.name === "오소리 족장 구르박");
+  var r = duelGame(), g = r.g, d = g.duel, c = g.cat, seen = {}, weakAfter = false, rocks = 0, line = 0;
+  run(g, 16, function (gg) {
+    if (!gg.duel) return;
+    c.hp = c.maxHp;
+    events(gg).forEach(function (e) {
+      if (e.type === "duelTelegraph") { seen[e.attack.id] = 1; if (e.attack.id === "rockrain") rocks++; if (e.attack.id === "dash") line++; }
+      if (e.type === "duelImpact" && e.attack.weak && e.attack.last && gg.duel && gg.duel.staggerUntil > gg.duel.t) weakAfter = true;
+    });
+  });
+  check("패턴이 차례로 나옴", seen.club && seen.slam && seen.rockrain && seen.dash, seen);
+  check("바위 비는 여러 곳에 떨어짐", rocks >= DATA.duel.pattern[2].count, rocks);
+  check("박치기 돌진은 한 줄로 예고", line >= 3, line);
+  check("대지 강타·박치기 돌진 뒤 약점 노출", weakAfter);
+  // 분노의 포효 / 치즈 먹기
+  var r2 = duelGame(), g2 = r2.g, n0 = g2.enemies.length, roar = false, cheese = [];
+  r2.boss.hp = r2.boss.maxHp * 0.49;
+  g2.update(1 / 60);
+  events(g2).forEach(function (e) { if (e.type === "duelRoar") roar = true; });
+  check("체력 절반 아래에서 분노의 포효 + 부하 소환", roar && g2.enemies.length === n0 + DATA.duel.roar.count && r2.boss.rage > 0);
+  r2.boss.hp = r2.boss.maxHp * 0.1;
+  var before = r2.boss.hp;
+  g2.duel.staggerUntil = 0;
+  run(g2, 2, function (gg) { gg.cat.hp = gg.cat.maxHp; events(gg).forEach(function (e) { if (e.type === "duelCheese") cheese.push(e.phase); }); });
+  check("체력이 아주 낮으면 치즈 먹기로 회복", cheese[0] === "start" && cheese.indexOf("eat") >= 0 && r2.boss.hp > before, { cheese: cheese, hp: r2.boss.hp, before: before });
+})();
+(function () {
+  // 레온(돼냥)의 1편 기술
+  var sk = DATA.duel.skills;
+  check("레온 기술 이름이 1편 그대로", sk.spin.name === "회전 베기" && sk.charge.name === "돌진 베기" && sk.roar.name === "전투의 함성" && sk.dash.name === "방패 돌진");
+  var r = duelGame(), g = r.g, d = g.duel, c = g.cat, b = r.boss;
+  // 돌진 베기: 보스 쪽으로 파고들며 피해
+  var away = Sim.dist(c.x, c.y, b.x, b.y), hp = b.hp;
+  g.duelDir(0, 0);
+  check("돌진 베기 사용", g.duelSkill("charge"));
+  run(g, 0.4);
+  check("돌진 베기: 보스에게 피해", b.hp < hp, { hp: b.hp, was: hp, away: away });
+  // 전투의 함성: 회복 + 공격 증가
+  c.hp = c.maxHp * 0.5;
+  check("전투의 함성: 체력 회복", g.duelSkill("roar") && c.hp > c.maxHp * 0.5);
+  check("전투의 함성: 공격 +30%", Math.abs(g.heroAtkMult() - 1.3) < 1e-9);
+  // 방패 돌진: 받는 피해 80% 감소
+  var r2 = duelGame(), g2 = r2.g, d2 = g2.duel, c2 = g2.cat;
+  var base = 0, guarded = 0;
+  for (var j = 0; j < 60 * 4 && !base; j++) { var h0 = c2.hp; g2.update(1 / 60); if (c2.hp < h0) base = h0 - c2.hp; }
+  c2.hp = c2.maxHp;
+  for (var i = 0; i < 60 * 6 && g2.duel && !guarded; i++) {
+    var a = d2.attacks[0];
+    if (a && a.at - d2.t < 0.05 && g2.duelSkillState("dash").ready) { g2.duelDir(0, 0); g2.duelSkill("dash"); }
+    var hp0 = c2.hp;
+    g2.update(1 / 60);
+    if (c2.hp < hp0 && d2.guardUntil > d2.t) guarded = hp0 - c2.hp;
+  }
+  check("방패 돌진 중 받는 피해 80% 감소", base > 0 && guarded > 0 && guarded < base * 0.5, { base: base, guarded: guarded });
 })();
 (function () {
   var r = duelGame(), g = r.g, d = g.duel;
@@ -160,7 +350,7 @@ function duelGame(keepIntro) {
       run(g, 40, function (gg, i) {
         if (!gg.duel) return;
         if (i % 20 === 0) gg.duelDir(Math.cos(i), Math.sin(i * 1.3));
-        if (i % 50 === 0) gg.duelSkill(["spin", "dash", "roar"][i % 3]);
+        if (i % 50 === 0) gg.duelSkill(["spin", "dash", "roar", "charge"][i % 4]);
       });
       if (g.duel) ok = false;
     }

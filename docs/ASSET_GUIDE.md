@@ -59,7 +59,7 @@
 - 없는 동작은 건너뛰어요 (예: 타워는 `attack` 만 있어도 OK).
 - 다른 이름을 쓰고 싶으면 `anims: { attack: "Slash" }` 처럼 연결할 수 있어요.
 - 보스: `attack` = 내려찍기 준비 자세, `skill` = 충격파. 공격 예고 원이 뜨는 순간 재생돼요.
-- 영웅 고양이: `attack` = 평타 1·2타, `skill` = 평타 3타(강타)·회전 베기·구르기·함성, `hit` = 보스에게 맞을 때. 평타는 0.3초마다 누를 수 있으니 `attack` 은 0.3초 안팎으로 짧게.
+- 영웅 고양이: `attack` = 평타 1·2타, `skill` = 평타 3타(강타)·회전 베기·돌진 베기·방패 돌진·전투의 함성, `hit` = 보스에게 맞을 때. 평타는 0.3초마다 누를 수 있으니 `attack` 은 0.3초 안팎으로 짧게.
 - 보스 등장 연출에서 카메라가 **보스 얼굴을 아래에서 올려다보며 클로즈업**해요. 보스는 얼굴(눈·표정)이 키의 50~80% 높이에 오게, 정면에서 봤을 때 표정이 잘 보이게 만들어 주세요. 등장 때 `skill` 이 포효로 재생돼요.
 - 걷기·뛰기 동작은 **제자리에서** (앞으로 이동하지 않게). 이동은 게임이 해요.
 
@@ -72,8 +72,8 @@
 | 항목 ID | 무엇 | 예시 파일 |
 |---|---|---|
 | `tower.arrow`, `tower.arrow.2`, `tower.arrow.3` | 화살 타워 1~3단계 (2·3단계가 없으면 1단계 모델 사용) | `models/towers/arrow_1.glb` |
-| `tower.barracks`, `tower.cannon`, `tower.magic` | 병영, 포탄, 마법 타워 | |
-| `tower.special.<특화>` | 특화 타워 12종 (ranger, musket, mortar, shock, archers, berserkers, paladins, fire, water, earth, light, dark) | `models/towers/fire.glb` |
+| `tower.barracks`, `tower.cannon`, `tower.magic`, `tower.trap`, `tower.support` | 병영, 포탄, 마법, 함정, 지원 타워 (함정 타워의 길 위 덫은 게임이 따로 그림) | |
+| `tower.special.<특화>` | 특화 타워 22종 (ranger, musket, mortar, shock, archers, berserkers, paladins, fire, water, earth, light, dark, spike, sticky, net, firework, cheese, cheer, watch, clinic, fish, starlight) | `models/towers/fire.glb` |
 | `unit.cat` | 영웅 고양이 | `models/units/cat.glb` |
 | `unit.soldier` (또는 soldier1~3), `unit.archer`, `unit.berserker`, `unit.paladin` | 병영 병사 | |
 | `unit.rock` | 메테오 운석 (길을 막는 바위) | |

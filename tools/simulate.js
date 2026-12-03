@@ -33,6 +33,11 @@ var ORDERS = {
     ["b", "arrow"], ["b", "barracks"], ["b", "magic"], ["u", 2], ["u", 2], ["s", 2, "dark"], ["u", 1], ["b", "magic"],
     ["u", 3], ["u", 3], ["s", 3, "earth"], ["u", 0], ["u", 0], ["s", 0, "ranger"], ["u", 1], ["s", 1, "berserkers"],
     ["b", "magic"], ["u", 4], ["u", 4], ["s", 4, "light"], ["b", "cannon"], ["u", 5], ["u", 5], ["s", 5, "shock"]
+  ],
+  "함정·지원 섞기": [
+    ["b", "arrow"], ["b", "trap"], ["b", "barracks"], ["u", 1], ["b", "support"], ["u", 0], ["u", 1], ["s", 1, "spike"],
+    ["b", "magic"], ["u", 4], ["u", 4], ["s", 4, "fire"], ["u", 3], ["u", 3], ["s", 3, "cheer"], ["u", 0], ["s", 0, "ranger"],
+    ["b", "trap"], ["u", 5], ["u", 5], ["s", 5, "net"], ["u", 2], ["u", 2], ["s", 2, "paladins"], ["b", "cannon"], ["u", 6], ["u", 6], ["s", 6, "mortar"]
   ]
 };
 
