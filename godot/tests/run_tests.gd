@@ -1,0 +1,752 @@
+extends SceneTree
+## 자동 테스트 (화면 없이): 게임 규칙 + 보스전 + 에셋 목록 + 빌드 구분
+## 실행: godot --headless --path godot -s res://tests/run_tests.gd
+## HTML 프로토타입의 tests/run.js 를 그대로 옮기고, Godot 전용 검사를 더했다.
+
+const GameDataScript := preload("res://scripts/autoload/game_data.gd")
+
+var DATA: Dictionary
+var pass_n := 0
+var fail_n := 0
+
+
+func _init() -> void:
+	DATA = GameDataScript.load_json("res://data/balance.json")
+	basic()
+	barracks()
+	blocking()
+	traps()
+	trap_specials()
+	support()
+	support_specials()
+	duel_intro()
+	duel_basic()
+	duel_dodge()
+	duel_patterns()
+	duel_hero_skills()
+	duel_towers_and_end()
+	duel_auto_hero()
+	duel_finish()
+	duel_random()
+	assets()
+	build_split()
+	print("테스트: %d 통과, %d 실패" % [pass_n, fail_n])
+	quit(1 if fail_n > 0 else 0)
+
+
+func check(name: String, ok: bool, info = null) -> void:
+	if ok:
+		pass_n += 1
+	else:
+		fail_n += 1
+	print(("  ✓ " if ok else "  ✗ ") + name + ("" if ok or info == null else "  " + str(info)))
+
+
+func run(g: TDGame, sec: float, each: Callable = Callable()) -> void:
+	var i := 0
+	while i < sec * 60 and g.result == null:
+		if each.is_valid():
+			each.call(g, i)
+		g.update(1.0 / 60.0)
+		i += 1
+
+
+func game(map_id: String = "plains") -> TDGame:
+	return TDGame.new(DATA, map_id)
+
+
+func near(a: float, b: float, eps: float = 1e-6) -> bool:
+	return absf(a - b) < eps
+
+
+# ---------------------------------------------------------------
+func basic() -> void:
+	print("[기본 규칙]")
+	var g := game()
+	check("시작 골드", g.gold == int(DATA.economy.startGold))
+	var t := g.build("arrow", 4, 3)
+	check("타워 건설", t != null and g.gold == int(DATA.economy.startGold) - 70)
+	check("길 위에는 못 지음", g.build("arrow", 0, 1) == null)
+	g.gold += 9999
+	g.upgrade(t.uid)
+	g.upgrade(t.uid)
+	check("3단계까지 업그레이드", t.level == 3)
+	check("3단계에서 특화 선택지", g.upgrade_info(t).kind == "special")
+	g.specialize(t.uid, "ranger")
+	check("특화 전직", t.special == "ranger")
+	var b := g.build("barracks", 4, 5)
+	check("병영 병사 생성", b.units.size() == int(DATA.towers.barracks.levels[0].count))
+	g.start_wave()
+	run(g, 60)
+	check("웨이브 진행", g.wave_index >= 1 and g.result == null)
+
+
+func barracks() -> void:
+	print("[병영 · 집결지 · 1:1 막기]")
+	var g := game()
+	g.gold += 99999
+	var b := g.build("barracks", 4, 3)
+	var counts := [b.units.size()]
+	g.upgrade(b.uid)
+	counts.append(b.units.size())
+	g.upgrade(b.uid)
+	counts.append(b.units.size())
+	check("병영 병사 수 = 단계 + 1 (2·3·4명)", counts == [2, 3, 4], counts)
+	g.specialize(b.uid, "paladins")
+	check("특화 병영도 4명", b.units.size() == 4)
+	var caps_ok := true
+	for k in DATA.units:
+		if int(DATA.units[k].cap) != (2 if k == "paladin" or k == "cat" else 1):
+			caps_ok = false
+	check("성기사·영웅 고양이만 적 2명, 나머지는 1명만 막음", caps_ok)
+	check("병영 사거리 밖은 집결지로 못 고름", not g.set_rally(b.uid, 12.5, 7.5))
+	check("막힌 칸은 집결지로 못 고름", not g.set_rally(b.uid, 0.5, 4.5))
+	var rx := 3.5
+	var ry := 1.5
+	var moved: bool = g.set_rally(b.uid, rx, ry) and b.rally.x == rx
+	for u in b.units:
+		if not (u.moving and absf(u.home_x - rx) < 0.4):
+			moved = false
+	check("집결지 옮기기", moved)
+	run(g, 3)
+	var arrived := true
+	for u in b.units:
+		if not (TDGame.dist(u.x, u.y, u.home_x, u.home_y) < 0.2 and not u.moving):
+			arrived = false
+	check("병사들이 새 집결지에 도착", arrived)
+	var u: TDGame.Unit = b.units[0]
+	g.kill_unit(u, false)
+	u.respawn_at = g.time
+	g.update(1.0 / 60.0)
+	var e := g.spawn({"enemy": "grunt", "path": 0})
+	e.x = (u.x + u.home_x) / 2
+	e.y = (u.y + u.home_y) / 2
+	e.speed = 0
+	e.d = 0
+	var grabbed_early := false
+	var i := 0
+	while i < 60 * 3 and u.moving:
+		g.update(1.0 / 60.0)
+		if u.engaged.size() > 0 and u.moving:
+			grabbed_early = true
+		i += 1
+	check("부활한 병사는 집결지에 먼저 도착", not u.moving and TDGame.dist(u.x, u.y, u.home_x, u.home_y) < 0.2)
+	check("가는 길에는 적을 붙잡지 않음", not grabbed_early)
+
+
+func blocking() -> void:
+	var g := game()
+	g.gold += 99999
+	var b := g.build("barracks", 4, 3)
+	g.upgrade(b.uid)
+	g.upgrade(b.uid)
+	run(g, 3)
+	g.start_wave()
+	var st := {"over": 0}
+	run(g, 40, func(gg: TDGame, _i):
+		var by := {}
+		for e in gg.enemies:
+			if e.blocked_by != null and e.blocked_by.kind != "rock":
+				by[e.blocked_by.uid] = by.get(e.blocked_by.uid, 0) + 1
+		for u in gg.units:
+			if u.kind == "rock":
+				continue
+			var n := maxi(u.engaged.size(), by.get(u.uid, 0))
+			if n > int(u.def.cap):
+				st.over += 1
+		if gg.wave_index == 1 and gg.time > 25 and b.special == "":
+			gg.specialize(b.uid, "paladins"))
+	check("웨이브 내내 막는 적 수가 한도를 넘지 않음 (병사 1명, 성기사·고양이 2명)", st.over == 0, st.over)
+
+
+# ---------------------------------------------------------------
+func spawn_at(g: TDGame, type: String, tr: Dictionary) -> TDGame.Enemy:
+	var e := g.spawn({"enemy": type, "path": 0})
+	var best = null
+	var bd := INF
+	for s in g.path_samples:
+		if s.path != 0:
+			continue
+		var d := TDGame.dist(s.x, s.y, tr.x, tr.y)
+		if d < bd:
+			bd = d
+			best = s
+	e.d = best.d
+	var p := e.path.point_at(e.d)
+	e.x = p.x
+	e.y = p.y
+	return e
+
+
+func trap_tower(special: String) -> Array:
+	var g := game()
+	g.gold += 99999
+	g.cat.x = 0.5
+	g.cat.home_x = 0.5
+	g.cat.y = 8.5
+	g.cat.home_y = 8.5
+	var t := g.build("trap", 4, 3)
+	if special != "":
+		g.upgrade(t.uid)
+		g.upgrade(t.uid)
+		g.specialize(t.uid, special)
+	g.update(1.0 / 60.0)
+	return [g, t]
+
+
+func traps() -> void:
+	print("[함정 타워 · 지원 타워]")
+	var r := trap_tower("")
+	var g: TDGame = r[0]
+	var t: TDGame.Tower = r[1]
+	check("함정 타워 건설 (90G)", t != null and int(DATA.towers.trap.levels[0].cost) == 90)
+	var ok := t.traps.size() == 2
+	for tr in t.traps:
+		if not (g.is_path(floori(tr.x), floori(tr.y)) and TDGame.dist(t.x, t.y, tr.x, tr.y) <= 2.5):
+			ok = false
+	check("사거리 안 길 위에 덫 2개", ok, t.traps)
+	var e := spawn_at(g, "grunt", t.traps[0])
+	var hp := e.hp
+	g.update(1.0 / 60.0)
+	check("덫을 밟으면 피해 + 멈춤", e.hp < hp and e.stun_until > g.time)
+	check("밟은 덫은 다시 장전될 때까지 쉼", t.traps[0].ready_at > g.time)
+	var f := spawn_at(g, "flyer", t.traps[1])
+	var fh := f.hp
+	g.update(1.0 / 60.0)
+	check("공중 적은 덫을 밟지 않음", f.hp == fh)
+	g.upgrade(t.uid)
+	g.upgrade(t.uid)
+	g.update(1.0 / 60.0)
+	check("3단계 덫 4개", t.traps.size() == 4)
+	check("특화 5종", DATA.towers.trap.specials.size() == 5 and g.upgrade_info(t).options.size() == 5)
+
+
+func trap_specials() -> void:
+	var r := trap_tower("spike")
+	var g: TDGame = r[0]
+	var t: TDGame.Tower = r[1]
+	var a := spawn_at(g, "armored", t.traps[0])
+	var b := spawn_at(g, "armored", t.traps[0])
+	g.update(1.0 / 60.0)
+	check("가시 덫: 여러 마리를 한 번에 + 방어력 감소", a.hp < a.max_hp and b.hp < b.max_hp and g.eff_armor(a) < a.armor)
+	t.ability_cd = 0
+	g.update(1.0 / 60.0)
+	check("가시 밭: 길 위에 가시 지역", g.zones.filter(func(z): return z.kind == "spike").size() == 3)
+
+	r = trap_tower("sticky")
+	g = r[0]
+	t = r[1]
+	var e := spawn_at(g, "runner", t.traps[0])
+	g.update(1.0 / 60.0)
+	check("끈끈이 덫: 이동 -60%", near(e.slow_amt, 0.6) and e.slow_until > g.time)
+	var m := spawn_at(g, "grunt", t.traps[1])
+	g.update(1.0 / 60.0)
+	check("끈끈이 덫: 생쥐는 제자리", m.stun_until - g.time > 1)
+
+	r = trap_tower("net")
+	g = r[0]
+	t = r[1]
+	var f := spawn_at(g, "flyer", t.traps[0])
+	g.update(1.0 / 60.0)
+	check("그물 덫: 공중 적이 땅으로 떨어짐", not f.flying and f.grounded_until > g.time)
+	t.traps = []
+	t.ability_cd = 999
+	run(g, 3.5)
+	check("그물에서 풀리면 다시 날아오름", f.dead or f.flying)
+
+	r = trap_tower("firework")
+	g = r[0]
+	t = r[1]
+	var s1 := spawn_at(g, "swarm", t.traps[0])
+	var d0 := s1.d
+	g.update(1.0 / 60.0)
+	check("폭죽 덫: 터지며 피해 + 작은 적을 뒤로", s1.dead or s1.d < d0)
+
+	r = trap_tower("cheese")
+	g = r[0]
+	t = r[1]
+	var rat := spawn_at(g, "grunt", t.traps[0])
+	var run1 := spawn_at(g, "runner", t.traps[1])
+	g.update(1.0 / 60.0)
+	check("치즈 미끼 덫: 쥐는 2초간 멈춤", rat.dead or rat.stun_until - g.time > 1.8)
+	check("치즈 미끼 덫: 쥐가 아니면 약한 피해만", run1.stun_until <= g.time and run1.max_hp - run1.hp <= 10 + 1e-6)
+	var names := []
+	for k in ["spike", "sticky", "net", "firework", "cheese"]:
+		names.append(DATA.specials[k].ability.name)
+	check("함정 ★ 기술 이름은 타워 고유 이름", ",".join(names) == "가시 밭,끈끈이 폭탄,하늘 그물,연쇄 폭죽,치즈 잔치")
+
+
+func support() -> void:
+	var g := game()
+	g.gold += 99999
+	var arrow := g.build("arrow", 4, 3)
+	var base: float = g.tower_stats(arrow).interval
+	var sup := g.build("support", 5, 3)
+	check("지원 타워 건설 (120G)", sup != null and int(DATA.towers.support.levels[0].cost) == 120)
+	check("지원: 주변 타워 공격 속도 +8%", absf(g.tower_stats(arrow).interval - base / 1.08) < 0.002, [base, g.tower_stats(arrow).interval])
+	var far := g.build("arrow", 10, 4)
+	check("지원: 반경 밖 타워는 그대로", g.tower_stats(far).interval == base)
+	var bar := g.build("barracks", 5, 4)
+	var u: TDGame.Unit = bar.units[0]
+	check("지원: 주변 병사 방어력 +1", g.unit_armor(u) == float(u.def.armor) + 1)
+	var sup2 := g.build("support", 4, 4)
+	g.upgrade(sup2.uid)
+	g.upgrade(sup2.uid)
+	check("같은 강화는 가장 센 것 하나만 (+16%)", absf(g.tower_stats(arrow).interval - base / 1.16) < 0.002)
+	check("지원 특화 5종", g.upgrade_info(sup2).options.size() == 5)
+	g.specialize(sup2.uid, "cheer")
+	var dmg0 := float(DATA.towers.arrow.levels[0].damage)
+	check("응원단: 주변 타워 피해 +20%", near(g.tower_stats(arrow).damage, dmg0 * 1.2))
+	sup2.haste_until = g.time + 5
+	check("큰 함성: 공격 속도 2배", absf(g.tower_stats(arrow).interval - base / 1.16 / 2) < 0.002)
+	var names := []
+	for k in ["cheer", "watch", "clinic", "fish", "starlight"]:
+		names.append(DATA.specials[k].ability.name)
+	check("지원 ★ 기술 이름은 타워 고유 이름", ",".join(names) == "큰 함성,조명탄,츄르 나눔,대박 한 판,별빛 공명")
+
+
+func support_specials() -> void:
+	var g := game()
+	g.gold += 99999
+	var sup := g.build("support", 5, 3)
+	g.upgrade(sup.uid)
+	g.upgrade(sup.uid)
+	g.specialize(sup.uid, "fish")
+	var gold0 := g.gold
+	g.start_wave()
+	check("생선 가게: 웨이브 시작 골드 +15", g.gold == gold0 + 15)
+	var e := spawn_at(g, "grunt", {"x": 5.5, "y": 3.5})
+	var gb := g.gold
+	g.damage(e, 9999, "magic")
+	var reward := float(DATA.enemies.grunt.reward)
+	check("생선 가게: 반경 안 처치 골드 +25%", g.gold - gb == int(roundf(reward * 1.25)), g.gold - gb)
+	sup.bless_until = g.time + 10
+	var e2 := spawn_at(g, "grunt", {"x": 5.5, "y": 3.5})
+	gb = g.gold
+	g.damage(e2, 9999, "magic")
+	check("대박 한 판: 처치 골드 2배", g.gold - gb == int(roundf(reward * 1.25 * 2)), g.gold - gb)
+
+	var g2 := game()
+	g2.gold += 99999
+	var cl := g2.build("support", 5, 3)
+	g2.upgrade(cl.uid)
+	g2.upgrade(cl.uid)
+	g2.specialize(cl.uid, "clinic")
+	var bar := g2.build("barracks", 5, 4)
+	var u: TDGame.Unit = bar.units[0]
+	u.x = 5.5
+	u.home_x = 5.5
+	u.y = 4.5
+	u.home_y = 4.5
+	u.hp = 10
+	g2.update_unit(u, 1)
+	check("치료소: 주변 병사 초당 8 회복", u.hp >= 18 - 1e-6, u.hp)
+	g2.kill_unit(u, false)
+	check("치료소: 병영 부활 시간 -50%", near(u.respawn_at - g2.time, float(DATA.towers.barracks.respawn) * 0.5))
+
+	var g3 := game()
+	g3.gold += 99999
+	var st := g3.build("support", 5, 3)
+	g3.upgrade(st.uid)
+	g3.upgrade(st.uid)
+	g3.specialize(st.uid, "starlight")
+	var m := g3.build("magic", 4, 3)
+	g3.upgrade(m.uid)
+	g3.upgrade(m.uid)
+	g3.specialize(m.uid, "fire")
+	g3.build("arrow", 6, 3)
+	check("별빛 나눔탑: 타워 수만큼 피해 +5%", near(g3.tower_stats(m).damage, float(DATA.specials.fire.damage) * 1.1), g3.tower_stats(m).damage)
+	check("별빛 나눔탑: 마법 타워 ★ 재사용 -25%", g3.tower_stats(m).ability.cooldown == roundf(float(DATA.specials.fire.ability.cooldown) * 0.75))
+	check("원본 데이터는 바뀌지 않음", float(DATA.specials.fire.ability.cooldown) == 14)
+
+
+# ---------------------------------------------------------------
+func duel_game(keep_intro: bool = false) -> Dictionary:
+	var g := game()
+	g.move_cat(7.5, 4.5)
+	run(g, 4)
+	var boss := g.debug_spawn_boss()
+	var started := false
+	var i := 0
+	while i < 60 * 15 and g.duel == null:
+		g.update(1.0 / 60.0)
+		i += 1
+	for e in g.drain_events():
+		if e.type == "duelStart":
+			started = true
+	if not keep_intro:
+		while g.duel != null and g.duel.intro > 0:
+			g.update(1.0 / 60.0)
+	g.drain_events()
+	return {"g": g, "boss": boss, "started": started}
+
+
+func duel_intro() -> void:
+	print("[보스전]")
+	var r := duel_game(true)
+	var g: TDGame = r.g
+	var d := g.duel
+	var t0 := g.time
+	var intro_on := d.intro > 0
+	g.update(1.0 / 60.0)
+	check("보스 등장 연출 중에는 세계가 멈춤", intro_on and g.time == t0)
+	check("연출 중에는 스킬·평타 불가", not g.duel_skill("spin") and not g.duel_attack())
+	while g.duel != null and g.duel.intro > 0:
+		g.update(1.0 / 60.0)
+	check("연출이 끝나면 보스전 시작", g.duel != null and d.t == 0)
+
+
+func duel_basic() -> void:
+	var r := duel_game()
+	var g: TDGame = r.g
+	var d := g.duel
+	var boss: TDGame.Enemy = r.boss
+	check("보스가 고양이와 마주치면 보스전 시작", r.started and d != null)
+	check("보스는 고양이에게 붙잡힘", boss.blocked_by == g.cat)
+	var t0 := g.time
+	var dt0 := d.t
+	g.update(1.0 / 60.0)
+	check("나머지 세계는 느리게 (slow 배율)", absf((g.time - t0) - float(DATA.duel.slow) / 60.0) < 1e-9 and absf((d.t - dt0) - 1.0 / 60.0) < 1e-9)
+	var hp := boss.hp
+	check("회전 베기 사용", g.duel_skill("spin") and boss.hp < hp)
+	check("쿨타임 중 재사용 불가", not g.duel_skill("spin") and g.duel_skill_state("spin").left > 0)
+	g.duel_dir(0, 0)
+	d.cds = {}
+	var hits := []
+	for n in range(3):
+		while not g.duel_attack_state().ready:
+			g.update(1.0 / 60.0)
+		var hb := boss.hp
+		g.duel_attack()
+		for e in g.drain_events():
+			if e.type == "heroAttack":
+				hits.append({"combo": e.combo, "hit": e.hit, "dmg": roundf(hb - boss.hp)})
+	var combo_ok: bool = hits.size() == 3 and hits[0].combo == 0 and hits[2].combo == 2 and hits.all(func(h): return h.hit) and hits[2].dmg > hits[0].dmg
+	check("평타 1타→2타→3타 연속기, 3타가 가장 셈", combo_ok, hits)
+	check("평타 연타 간격 (바로 다시 못 누름)", not g.duel_attack())
+	for w in range(60):
+		g.update(1.0 / 60.0)
+	check("한동안 안 누르면 1타부터 다시", g.duel_attack_state().next == 0)
+	var x0 := g.cat.x
+	g.duel_dir(1, 0)
+	run(g, 0.3)
+	g.duel_dir(0, 0)
+	check("방향 입력으로 고양이 이동", g.cat.x != x0)
+	g.duel_dir(-1, 0)
+	run(g, 4)
+	g.duel_dir(0, 0)
+	check("아레나 안으로 제한", TDGame.dist(g.cat.x, g.cat.y, d.arena.x, d.arena.y) <= d.arena.r + 1e-6)
+
+
+func duel_dodge() -> void:
+	var r := duel_game()
+	var g: TDGame = r.g
+	var d := g.duel
+	var c := g.cat
+	var st := {"hit": 0}
+	c.hp = c.max_hp
+	run(g, 3.5, func(gg: TDGame, _i):
+		for e in gg.drain_events():
+			if e.type == "duelImpact" and e.hit:
+				st.hit += 1)
+	check("가만히 있으면 몽둥이 휘두르기에 맞음", st.hit >= 1 and c.hp < c.max_hp, st)
+	var dodged := false
+	var stag := false
+	var i := 0
+	while i < 60 * 25 and g.duel != null and not stag:
+		var a = d.attacks[0] if d.attacks.size() > 0 else null
+		if a != null and not a.weak and a.at - d.t < 0.6:
+			var o := Vector2(c.x - a.x, c.y - a.y)
+			if o.length() < 0.05:
+				o = Vector2(-(d.boss.y - c.y), d.boss.x - c.x)
+			o = o.normalized()
+			g.duel_dir(o.x, o.y)
+		else:
+			g.duel_dir(0, 0)
+		c.hp = c.max_hp
+		g.update(1.0 / 60.0)
+		for e in g.drain_events():
+			if e.type == "duelImpact" and not e.hit and not e.attack.weak:
+				dodged = true
+				if e.stagger:
+					stag = true
+		i += 1
+	g.duel_dir(0, 0)
+	check("예고 원 밖으로 피하면 공격 회피", dodged)
+	check("가까이서 피하면 보스 약점 (받는 피해 2배)", stag and g.dmg_mult(r.boss) >= 1.99, [stag, g.dmg_mult(r.boss)])
+
+
+func duel_patterns() -> void:
+	var names := []
+	for p in DATA.duel.pattern:
+		names.append(p.name)
+	check("구르박 패턴 이름이 1편 그대로", ["몽둥이 휘두르기", "대지 강타", "바위 비", "박치기 돌진"].all(func(n): return n in names), names)
+	check("보스 이름: 오소리 족장 구르박", DATA.enemies.boss.name == "오소리 족장 구르박")
+	var r := duel_game()
+	var g: TDGame = r.g
+	var st := {"seen": {}, "weak_after": false, "rocks": 0, "line": 0}
+	run(g, 16, func(gg: TDGame, _i):
+		if gg.duel == null:
+			return
+		gg.cat.hp = gg.cat.max_hp
+		for e in gg.drain_events():
+			if e.type == "duelTelegraph":
+				st.seen[e.attack.id] = 1
+				if e.attack.id == "rockrain":
+					st.rocks += 1
+				if e.attack.id == "dash":
+					st.line += 1
+			if e.type == "duelImpact" and e.attack.weak and e.attack.last and gg.duel != null and gg.duel.stagger_until > gg.duel.t:
+				st.weak_after = true)
+	var seen: Dictionary = st.seen
+	check("패턴이 차례로 나옴", seen.has("club") and seen.has("slam") and seen.has("rockrain") and seen.has("dash"), seen)
+	check("바위 비는 여러 곳에 떨어짐", st.rocks >= int(DATA.duel.pattern[2].count), st.rocks)
+	check("박치기 돌진은 한 줄로 예고", st.line >= 3, st.line)
+	check("대지 강타·박치기 돌진 뒤 약점 노출", st.weak_after)
+	var r2 := duel_game()
+	var g2: TDGame = r2.g
+	var boss2: TDGame.Enemy = r2.boss
+	var n0 := g2.enemies.size()
+	var roar := false
+	boss2.hp = boss2.max_hp * 0.49
+	g2.update(1.0 / 60.0)
+	for e in g2.drain_events():
+		if e.type == "duelRoar":
+			roar = true
+	check("체력 절반 아래에서 분노의 포효 + 부하 소환", roar and g2.enemies.size() == n0 + int(DATA.duel.roar.count) and boss2.rage > 0)
+	boss2.hp = boss2.max_hp * 0.1
+	var before := boss2.hp
+	g2.duel.stagger_until = 0
+	var cheese := []
+	run(g2, 2, func(gg: TDGame, _i):
+		gg.cat.hp = gg.cat.max_hp
+		for e in gg.drain_events():
+			if e.type == "duelCheese":
+				cheese.append(e.phase))
+	check("체력이 아주 낮으면 치즈 먹기로 회복", cheese.size() > 0 and cheese[0] == "start" and "eat" in cheese and boss2.hp > before, [cheese, boss2.hp, before])
+
+
+func duel_hero_skills() -> void:
+	var sk: Dictionary = DATA.duel.skills
+	check("레온 기술 이름이 1편 그대로", sk.spin.name == "회전 베기" and sk.charge.name == "돌진 베기" and sk.roar.name == "전투의 함성" and sk.dash.name == "방패 돌진")
+	var r := duel_game()
+	var g: TDGame = r.g
+	var c := g.cat
+	var b: TDGame.Enemy = r.boss
+	var hp := b.hp
+	g.duel_dir(0, 0)
+	check("돌진 베기 사용", g.duel_skill("charge"))
+	run(g, 0.4)
+	check("돌진 베기: 보스에게 피해", b.hp < hp)
+	c.hp = c.max_hp * 0.5
+	check("전투의 함성: 체력 회복", g.duel_skill("roar") and c.hp > c.max_hp * 0.5)
+	check("전투의 함성: 공격 +30%", absf(g.hero_atk_mult() - 1.3) < 1e-9)
+	var r2 := duel_game()
+	var g2: TDGame = r2.g
+	var d2 := g2.duel
+	var c2 := g2.cat
+	var base := 0.0
+	var guarded := 0.0
+	var j := 0
+	while j < 60 * 4 and base == 0:
+		var h0 := c2.hp
+		g2.update(1.0 / 60.0)
+		if c2.hp < h0:
+			base = h0 - c2.hp
+		j += 1
+	c2.hp = c2.max_hp
+	var i := 0
+	while i < 60 * 6 and g2.duel != null and guarded == 0:
+		var a = d2.attacks[0] if d2.attacks.size() > 0 else null
+		if a != null and a.at - d2.t < 0.05 and g2.duel_skill_state("dash").ready:
+			g2.duel_dir(0, 0)
+			g2.duel_skill("dash")
+		var hp0 := c2.hp
+		g2.update(1.0 / 60.0)
+		if c2.hp < hp0 and d2.guard_until > d2.t:
+			guarded = hp0 - c2.hp
+		i += 1
+	check("방패 돌진 중 받는 피해 80% 감소", base > 0 and guarded > 0 and guarded < base * 0.5, [base, guarded])
+
+
+func duel_towers_and_end() -> void:
+	var r := duel_game()
+	var g: TDGame = r.g
+	var d := g.duel
+	g.gold += 9999
+	var t := g.build("magic", 8, 4)
+	if t == null:
+		t = g.build("magic", 8, 5)
+	g.upgrade(t.uid)
+	g.upgrade(t.uid)
+	g.specialize(t.uid, "fire")
+	t.ability_cd = 0
+	g.update(1.0 / 60.0)
+	check("보스 근처 타워는 능력을 아껴 둠", t.ability_cd <= 0)
+	var list := g.duel_towers()
+	check("보스전 타워 능력 목록", list.size() == 1 and list[0].ready and list[0].name == "메테오", list)
+	check("타워 능력 직접 발동", g.duel_tower_skill(t.uid) and t.ability_cd > 0 and d.stats.tower_skills == 1)
+	t.ability_cd = 0
+	g.duel_opts.auto_towers = true
+	g.update(1.0 / 60.0)
+	check("타워 능력 자동 설정: 준비되면 보스에게 자동 발동", t.ability_cd > 0 and d.stats.tower_skills == 2)
+	g.duel_opts.auto_towers = false
+	d.t = d.duration
+	g.update(1.0 / 60.0)
+	var ev := g.drain_events().filter(func(e): return e.type == "duelEnd")
+	check("시간이 끝나면 보스전 종료", g.duel == null and ev.size() == 1 and ev[0].reason == "timeout")
+	check("보스가 다시 길을 따라감", r.boss.blocked_by != g.cat)
+	g.update(1.0 / 60.0)
+	check("바로 다시 시작되지 않음 (재시작 대기)", g.duel == null)
+
+
+func duel_auto_hero() -> void:
+	var r := duel_game()
+	var g: TDGame = r.g
+	g.duel_opts.auto_hero = true
+	var st := {"n": 0}
+	run(g, 2, func(gg: TDGame, _i):
+		for e in gg.drain_events():
+			if e.type == "heroAttack":
+				st.n += 1)
+	check("고양이 자동 평타 설정", st.n >= 3, st.n)
+	var r0 := duel_game()
+	var g0: TDGame = r0.g
+	var st0 := {"n": 0}
+	run(g0, 2, func(gg: TDGame, _i):
+		for e in gg.drain_events():
+			if e.type == "heroAttack":
+				st0.n += 1)
+	check("자동 평타 끄면 누를 때만 공격", st0.n == 0, st0.n)
+
+
+func duel_finish() -> void:
+	var r := duel_game()
+	var g: TDGame = r.g
+	r.boss.hp = 1
+	g.duel_skill("spin")
+	g.update(1.0 / 60.0)
+	var ev := g.drain_events().filter(func(e): return e.type == "duelEnd")
+	check("보스를 쓰러뜨리면 승리로 종료", g.duel == null and ev.size() == 1 and ev[0].reason == "win")
+	var r2 := duel_game()
+	var g2: TDGame = r2.g
+	g2.cat.hp = 1
+	run(g2, 4)
+	var e2 := g2.drain_events().filter(func(e): return e.type == "duelEnd")
+	check("고양이가 쓰러지면 종료", g2.cat.dead and e2.size() == 1 and e2[0].reason == "catDown")
+
+
+func duel_random() -> void:
+	var ok := true
+	for n in range(5):
+		var r := duel_game()
+		var g: TDGame = r.g
+		run(g, 40, func(gg: TDGame, i: int):
+			if gg.duel == null:
+				return
+			if i % 20 == 0:
+				gg.duel_dir(cos(i), sin(i * 1.3))
+			if i % 50 == 0:
+				gg.duel_skill(["spin", "dash", "roar", "charge"][i % 4]))
+		if g.duel != null:
+			ok = false
+	check("무작위 조작 5판: 오류 없이 보스전이 끝남", ok)
+
+
+# ---------------------------------------------------------------
+func assets() -> void:
+	print("[에셋 목록 (data/assets.json)]")
+	var M := GameDataScript.load_json("res://data/assets.json")
+	var ids := {}
+	for t in DATA.towers:
+		ids["tower." + t] = 1
+		ids["tower.%s.2" % t] = 1
+		ids["tower.%s.3" % t] = 1
+	for s in DATA.specials:
+		ids["tower.special." + s] = 1
+	for u in DATA.units:
+		ids["unit." + u] = 1
+	ids["unit.soldier"] = 1
+	ids["unit.rock"] = 1
+	for e in DATA.enemies:
+		ids["enemy." + e] = 1
+	for p in ["arrow", "bomb", "orb", "bullet", "fireball", "boulder", "curse"]:
+		ids["proj." + p] = 1
+	var models: Dictionary = M.get("models", {})
+	var unknown := models.keys().filter(func(k): return not ids.has(k))
+	var missing := ids.keys().filter(func(k): return not models.has(k))
+	check("모델 ID 가 게임 ID 와 일치", unknown.is_empty(), unknown)
+	check("모든 게임 ID 에 모델 칸이 있음", missing.is_empty(), missing)
+	var bad_fx := []
+	for k in M.get("effects", {}):
+		var e: Dictionary = M.effects[k]
+		if not (e.cols > 0 and e.rows > 0 and e.frames <= e.cols * e.rows and e.fps > 0 and e.size > 0):
+			bad_fx.append(k)
+	check("이펙트 칸 수·프레임 설정이 올바름", bad_fx.is_empty(), bad_fx)
+	check("맵 배경 칸이 모든 맵에 있음", DATA.maps.all(func(m): return M.maps.has(m.id)))
+	var files := []
+	for k in models:
+		if models[k].get("file"):
+			files.append(models[k].file)
+	for k in M.effects:
+		if M.effects[k].get("file"):
+			files.append(M.effects[k].file)
+	for k in M.maps:
+		for f in ["ground", "model", "backdrop"]:
+			if M.maps[k].get(f):
+				files.append(M.maps[k][f])
+	for k in M.icons:
+		if M.icons[k]:
+			files.append(M.icons[k])
+	var base: String = M.basePath
+	var absent := files.filter(func(f): return not FileAccess.file_exists(base + f))
+	check("목록에 적힌 파일이 모두 있음 (%d개)" % files.size(), absent.is_empty(), absent)
+	var big := files.filter(func(f): return f.ends_with(".glb") and FileAccess.file_exists(base + f) and FileAccess.get_file_as_bytes(base + f).size() > 3 * 1024 * 1024)
+	check("GLB 하나당 3MB 이하 (모바일 용량)", big.is_empty(), big)
+
+
+func build_split() -> void:
+	print("[개발자 판 / 정식 판 구분]")
+	var cfg := ConfigFile.new()
+	var err := cfg.load("res://export_presets.cfg")
+	check("내보내기 설정 파일이 있음", err == OK)
+	if err != OK:
+		return
+	var release := []
+	var dev := []
+	for sec in cfg.get_sections():
+		if not sec.ends_with("options") and cfg.has_section_key(sec, "name"):
+			var feats: String = cfg.get_value(sec, "custom_features", "")
+			var excl: String = cfg.get_value(sec, "exclude_filter", "")
+			var item := {"name": cfg.get_value(sec, "name"), "dev": "dev" in feats.split(","), "excl": excl}
+			if item.dev:
+				dev.append(item)
+			else:
+				release.append(item)
+	check("정식 판 설정이 PC·안드로이드 모두 있음", release.size() >= 2, release)
+	check("개발자 판 설정이 PC·안드로이드 모두 있음", dev.size() >= 2, dev)
+	check("정식 판은 개발 도구 폴더(res://dev/)를 뺌", release.all(func(r): return "dev/*" in r.excl), release)
+	check("개발자 판은 개발 도구를 포함", dev.all(func(r): return not ("dev/*" in r.excl)), dev)
+	check("개발 도구 코드가 dev 폴더에만 있음 (게임 코드가 직접 부르지 않음)", _no_static_dev_refs(), "scripts 폴더에서 res://dev/ 를 preload 하는 곳이 있음")
+
+
+## 게임 코드(scripts/, scenes/)가 res://dev/ 를 preload 하면 정식 판에서 깨지므로 금지. (Build.DEV_TOOLS 를 load 로만 연다)
+func _no_static_dev_refs() -> bool:
+	for dir in ["res://scripts/", "res://scenes/"]:
+		for f in _files(dir):
+			var text := FileAccess.get_file_as_string(f)
+			if text.contains("preload(\"res://dev/") or text.contains("ext_resource") and text.contains("res://dev/"):
+				return false
+	return true
+
+
+func _files(dir: String) -> Array:
+	var out := []
+	var da := DirAccess.open(dir)
+	if da == null:
+		return out
+	for f in da.get_files():
+		out.append(dir + f)
+	for sub in da.get_directories():
+		out.append_array(_files(dir + sub + "/"))
+	return out

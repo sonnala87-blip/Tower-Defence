@@ -1,0 +1,341 @@
+{
+ "basePath": "res://assets/",
+ "style": {
+  "toon": true,
+  "toonSteps": [
+   0.45,
+   0.75,
+   1
+  ],
+  "outline": true,
+  "outlineColor": "#3e2723",
+  "outlineWidth": 0.018
+ },
+ "models": {
+  "tower.arrow": {
+   "file": null
+  },
+  "tower.arrow.2": {
+   "file": null
+  },
+  "tower.arrow.3": {
+   "file": null
+  },
+  "tower.barracks": {
+   "file": null
+  },
+  "tower.barracks.2": {
+   "file": null
+  },
+  "tower.barracks.3": {
+   "file": null
+  },
+  "tower.cannon": {
+   "file": null
+  },
+  "tower.cannon.2": {
+   "file": null
+  },
+  "tower.cannon.3": {
+   "file": null
+  },
+  "tower.magic": {
+   "file": null
+  },
+  "tower.magic.2": {
+   "file": null
+  },
+  "tower.magic.3": {
+   "file": null
+  },
+  "tower.trap": {
+   "file": null
+  },
+  "tower.trap.2": {
+   "file": null
+  },
+  "tower.trap.3": {
+   "file": null
+  },
+  "tower.support": {
+   "file": null
+  },
+  "tower.support.2": {
+   "file": null
+  },
+  "tower.support.3": {
+   "file": null
+  },
+  "tower.special.ranger": {
+   "file": null
+  },
+  "tower.special.musket": {
+   "file": null
+  },
+  "tower.special.mortar": {
+   "file": null
+  },
+  "tower.special.shock": {
+   "file": null
+  },
+  "tower.special.archers": {
+   "file": null
+  },
+  "tower.special.berserkers": {
+   "file": null
+  },
+  "tower.special.paladins": {
+   "file": null
+  },
+  "tower.special.fire": {
+   "file": null
+  },
+  "tower.special.water": {
+   "file": null
+  },
+  "tower.special.earth": {
+   "file": null
+  },
+  "tower.special.light": {
+   "file": null
+  },
+  "tower.special.dark": {
+   "file": null
+  },
+  "tower.special.spike": {
+   "file": null
+  },
+  "tower.special.sticky": {
+   "file": null
+  },
+  "tower.special.net": {
+   "file": null
+  },
+  "tower.special.firework": {
+   "file": null
+  },
+  "tower.special.cheese": {
+   "file": null
+  },
+  "tower.special.cheer": {
+   "file": null
+  },
+  "tower.special.watch": {
+   "file": null
+  },
+  "tower.special.clinic": {
+   "file": null
+  },
+  "tower.special.fish": {
+   "file": null
+  },
+  "tower.special.starlight": {
+   "file": null
+  },
+  "unit.cat": {
+   "file": "models/sample/cat_sample.glb",
+   "scale": 1
+  },
+  "unit.soldier": {
+   "file": null
+  },
+  "unit.soldier1": {
+   "file": null
+  },
+  "unit.soldier2": {
+   "file": null
+  },
+  "unit.soldier3": {
+   "file": null
+  },
+  "unit.archer": {
+   "file": null
+  },
+  "unit.berserker": {
+   "file": null
+  },
+  "unit.paladin": {
+   "file": null
+  },
+  "unit.rock": {
+   "file": null
+  },
+  "enemy.grunt": {
+   "file": null
+  },
+  "enemy.runner": {
+   "file": null
+  },
+  "enemy.swarm": {
+   "file": null
+  },
+  "enemy.armored": {
+   "file": null
+  },
+  "enemy.flyer": {
+   "file": null
+  },
+  "enemy.boss": {
+   "file": null
+  },
+  "proj.arrow": {
+   "file": null
+  },
+  "proj.bomb": {
+   "file": null
+  },
+  "proj.orb": {
+   "file": null
+  },
+  "proj.bullet": {
+   "file": null
+  },
+  "proj.fireball": {
+   "file": null
+  },
+  "proj.boulder": {
+   "file": null
+  },
+  "proj.curse": {
+   "file": null
+  }
+ },
+ "effects": {
+  "fx.explode": {
+   "file": null,
+   "cols": 4,
+   "rows": 4,
+   "frames": 16,
+   "fps": 30,
+   "size": 2,
+   "blend": "add"
+  },
+  "fx.meteor": {
+   "file": null,
+   "cols": 4,
+   "rows": 4,
+   "frames": 16,
+   "fps": 24,
+   "size": 3,
+   "blend": "add"
+  },
+  "fx.kill": {
+   "file": null,
+   "cols": 4,
+   "rows": 2,
+   "frames": 8,
+   "fps": 24,
+   "size": 1,
+   "blend": "normal"
+  },
+  "fx.blizzard": {
+   "file": null,
+   "cols": 4,
+   "rows": 4,
+   "frames": 16,
+   "fps": 16,
+   "size": 4,
+   "blend": "add",
+   "ground": true
+  },
+  "fx.quake": {
+   "file": null,
+   "cols": 4,
+   "rows": 4,
+   "frames": 16,
+   "fps": 20,
+   "size": 5,
+   "blend": "normal",
+   "ground": true
+  },
+  "fx.shockwave": {
+   "file": null,
+   "cols": 4,
+   "rows": 4,
+   "frames": 16,
+   "fps": 24,
+   "size": 5,
+   "blend": "add",
+   "ground": true
+  },
+  "fx.judgment": {
+   "file": null,
+   "cols": 4,
+   "rows": 4,
+   "frames": 16,
+   "fps": 20,
+   "size": 1.6,
+   "blend": "add"
+  },
+  "fx.arrowRain": {
+   "file": null,
+   "cols": 4,
+   "rows": 4,
+   "frames": 16,
+   "fps": 16,
+   "size": 2.4,
+   "blend": "normal"
+  },
+  "fx.heal": {
+   "file": null,
+   "cols": 4,
+   "rows": 2,
+   "frames": 8,
+   "fps": 16,
+   "size": 0.8,
+   "blend": "add"
+  },
+  "fx.upgrade": {
+   "file": null,
+   "cols": 4,
+   "rows": 4,
+   "frames": 16,
+   "fps": 24,
+   "size": 1.6,
+   "blend": "add"
+  },
+  "fx.fireZone": {
+   "file": null,
+   "cols": 4,
+   "rows": 4,
+   "frames": 16,
+   "fps": 16,
+   "size": 3,
+   "blend": "add",
+   "loop": true,
+   "ground": true
+  },
+  "fx.blackhole": {
+   "file": null,
+   "cols": 4,
+   "rows": 4,
+   "frames": 16,
+   "fps": 16,
+   "size": 3,
+   "blend": "normal",
+   "loop": true,
+   "ground": true
+  }
+ },
+ "maps": {
+  "plains": {
+   "ground": null,
+   "model": null,
+   "backdrop": null
+  },
+  "canyon": {
+   "ground": null,
+   "model": null,
+   "backdrop": null
+  }
+ },
+ "icons": {
+  "tower.arrow": null,
+  "tower.barracks": null,
+  "tower.cannon": null,
+  "tower.magic": null,
+  "tower.trap": null,
+  "tower.support": null,
+  "unit.cat": null
+ }
+}

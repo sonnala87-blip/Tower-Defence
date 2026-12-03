@@ -1,0 +1,46 @@
+; Godot 4.7 프로젝트 설정 (세모귀 디펜스)
+config_version=5
+
+[application]
+
+config/name="세모귀 디펜스"
+config/description="평면 타워 디펜스 + 영웅 고양이 보스전"
+config/version="0.8.0"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://icon.svg"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="semogwi_defence"
+
+[autoload]
+
+Build="*res://scripts/autoload/build.gd"
+GameData="*res://scripts/autoload/game_data.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[gui]
+
+theme/custom_font="res://fonts/Pretendard-Bold.otf"
+theme/default_font_antialiasing=1
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+pointing/emulate_mouse_from_touch=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=2
+environment/defaults/default_clear_color=Color(0.611765, 0.811765, 0.909804, 1)
