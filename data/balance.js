@@ -33,12 +33,12 @@
       },
       "barracks": {
         "name": "병영", "color": "#5c6bc0", "key": "2",
-        "desc": "병사를 내보내 길을 막고 직접 싸움. 적은 병사를 공격함.",
+        "desc": "병사를 내보내 길을 막고 직접 싸움. 병사 수 = 단계 + 1 (3단계 4명). 병영을 고르고 땅을 누르면 집결지를 옮겨요.",
         "rallyRange": 2.3, "respawn": 10,
         "levels": [
-          { "cost": 80, "unit": "soldier1", "count": 1 },
-          { "cost": 60, "unit": "soldier2", "count": 2 },
-          { "cost": 90, "unit": "soldier3", "count": 3 }
+          { "cost": 80, "unit": "soldier1", "count": 2 },
+          { "cost": 60, "unit": "soldier2", "count": 3 },
+          { "cost": 90, "unit": "soldier3", "count": 4 }
         ],
         "specials": ["archers", "berserkers", "paladins"]
       },
@@ -112,11 +112,11 @@
         "ability": { "id": "shockwave", "name": "충격파", "cooldown": 12, "damage": 40, "stun": 1.5,
           "desc": "사거리 안 지상 적 전체 40 피해 + 1.5초 기절" } },
 
-      "archers": { "base": "barracks", "name": "궁수 병영", "cost": 200, "color": "#43a047", "unit": "archer", "count": 3,
+      "archers": { "base": "barracks", "name": "궁수 병영", "cost": 200, "color": "#43a047", "unit": "archer", "count": 4,
         "desc": "체력·방어력 낮지만 공격력 높은 원거리 병사. 공중 공격 가능." },
-      "berserkers": { "base": "barracks", "name": "광전사 병영", "cost": 200, "color": "#e53935", "unit": "berserker", "count": 3,
+      "berserkers": { "base": "barracks", "name": "광전사 병영", "cost": 200, "color": "#e53935", "unit": "berserker", "count": 4,
         "desc": "보통 체력·방어력, 높은 공격력, 빠른 공격 속도, 광역 공격." },
-      "paladins": { "base": "barracks", "name": "성기사 병영", "cost": 200, "color": "#fdd835", "unit": "paladin", "count": 3,
+      "paladins": { "base": "barracks", "name": "성기사 병영", "cost": 200, "color": "#fdd835", "unit": "paladin", "count": 4,
         "desc": "높은 체력·방어력, 낮은 공격력. 체력이 절반 아래면 자신을 치유." },
 
       "fire": { "base": "magic", "name": "불의 원소 탑", "cost": 250, "color": "#ff5722",
@@ -197,7 +197,7 @@
           "desc": "주변 타워들의 ★ 기술을 즉시 다시 쓸 수 있게 충전" } }
     },
 
-    // 아군 유닛 (적이 공격할 수 있는 대상). cap = 동시에 막는 적 수
+    // 아군 유닛 (적이 공격할 수 있는 대상). cap = 동시에 막는 적 수 (1:1, 성기사·영웅 고양이만 2명)
     "units": {
       "soldier1":  { "name": "병사",   "hp": 60,  "armor": 2, "damage": 6,  "interval": 1.0, "range": 0.45, "cap": 1, "speed": 2.0, "color": "#90a4ae" },
       "soldier2":  { "name": "병사",   "hp": 90,  "armor": 3, "damage": 9,  "interval": 1.0, "range": 0.45, "cap": 1, "speed": 2.0, "color": "#78909c" },

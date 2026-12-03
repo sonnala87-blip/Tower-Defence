@@ -35,6 +35,60 @@ console.log("[기본 규칙]");
   check("웨이브 진행", g.waveIndex >= 1 && !g.result);
 })();
 
+console.log("[병영 · 집결지 · 1:1 막기]");
+(function () {
+  var g = new Sim.Game(DATA, "plains");
+  g.gold += 99999;
+  var b = g.build("barracks", 4, 3);
+  var counts = [b.units.length];
+  g.upgrade(b.uid); counts.push(b.units.length);
+  g.upgrade(b.uid); counts.push(b.units.length);
+  check("병영 병사 수 = 단계 + 1 (2·3·4명)", counts.join() === "2,3,4", counts);
+  g.specialize(b.uid, "paladins");
+  check("특화 병영도 4명", b.units.length === 4);
+  check("성기사·영웅 고양이만 적 2명, 나머지는 1명만 막음", Object.keys(DATA.units).every(function (k) { return DATA.units[k].cap === (k === "paladin" || k === "cat" ? 2 : 1); }));
+  // 집결지 옮기기
+  check("병영 사거리 밖은 집결지로 못 고름", !g.setRally(b.uid, 12.5, 7.5));
+  check("막힌 칸은 집결지로 못 고름", !g.setRally(b.uid, 0.5, 4.5));
+  var rx = 3.5, ry = 1.5;
+  check("집결지 옮기기", g.setRally(b.uid, rx, ry) && b.rally.x === rx && b.units.every(function (u) { return u.moving && Math.abs(u.homeX - rx) < 0.4; }));
+  run(g, 3);
+  check("병사들이 새 집결지에 도착", b.units.every(function (u) { return Sim.dist(u.x, u.y, u.homeX, u.homeY) < 0.2 && !u.moving; }), b.units.map(function (u) { return [u.x, u.y]; }));
+  // 새로 나온 병사는 집결지에 먼저 도착한 뒤 싸움 (가는 길에 적이 있어도 붙잡지 않음)
+  var u = b.units[0];
+  g.killUnit(u, false);
+  u.respawnAt = g.time;
+  g.update(1 / 60);
+  g.spawn({ enemy: "grunt", path: 0 });
+  var e = g.enemies[g.enemies.length - 1];
+  e.x = (u.x + u.homeX) / 2; e.y = (u.y + u.homeY) / 2; e.speed = 0; e.d = 0;
+  var grabbedEarly = false;
+  for (var i = 0; i < 60 * 3 && u.moving; i++) { g.update(1 / 60); if (u.engaged.length && u.moving) grabbedEarly = true; }
+  check("부활한 병사는 집결지에 먼저 도착", !u.moving && Sim.dist(u.x, u.y, u.homeX, u.homeY) < 0.2);
+  check("가는 길에는 적을 붙잡지 않음", !grabbedEarly);
+})();
+(function () {
+  // 1:1: 적이 여럿 몰려와도 병사 1명은 1명만 막음
+  var g = new Sim.Game(DATA, "plains");
+  g.gold += 99999;
+  var b = g.build("barracks", 4, 3); g.upgrade(b.uid); g.upgrade(b.uid);
+  run(g, 3);
+  g.startWave();
+  var over = 0, pal = 0;
+  run(g, 40, function (gg) {
+    var by = {};
+    gg.enemies.forEach(function (e) { if (e.blockedBy && e.blockedBy.kind !== "rock") by[e.blockedBy.uid] = (by[e.blockedBy.uid] || 0) + 1; });
+    gg.units.forEach(function (u) {
+      if (u.kind === "rock") return;
+      var n = Math.max(u.engaged.length, by[u.uid] || 0);
+      if (n > u.def.cap) over++;
+      if (u.kind === "paladin" && n === 2) pal++;
+    });
+    if (gg.waveIndex === 1 && gg.time > 25 && !b.special) gg.specialize(b.uid, "paladins");
+  });
+  check("웨이브 내내 막는 적 수가 한도를 넘지 않음 (병사 1명, 성기사·고양이 2명)", over === 0, over);
+})();
+
 console.log("[함정 타워 · 지원 타워]");
 function spawnAt(g, type, tr) {
   // 덫 바로 앞 길 위에 적을 놓음
