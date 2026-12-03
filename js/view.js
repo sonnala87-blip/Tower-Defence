@@ -300,12 +300,24 @@
     bx /= l; bz /= l;
     var rx = -bz, rz = bx; // 오른쪽
     var bossH = this.bossHeight || 1.4;
-    var pos = new THREE.Vector3(c.x - bx * 2.1 + rx * 0.62, 1.15, c.y - bz * 2.1 + rz * 0.62);
-    var look = new THREE.Vector3(b.x - rx * 0.1, bossH * 0.55, b.y - rz * 0.1);
+    var pos, look, fov = 58, rate = 8, d = game.duel;
+    // 보스 등장 연출: 어깨 너머 → 보스 얼굴로 천천히 밀고 들어가 클로즈업(아래에서 올려다봄) → 어깨 너머로 복귀
+    var p = d.introTotal > 0 ? 1 - d.intro / d.introTotal : 1;
+    if (p > 0.3 && p < 0.86) {
+      var dist = Math.hypot(b.x - c.x, b.y - c.y);
+      var near = Math.max(1.2, Math.min(1.9, dist + 0.2));
+      pos = new THREE.Vector3(b.x - bx * near + rx * 0.2, bossH * 0.32, b.y - bz * near + rz * 0.2);
+      look = new THREE.Vector3(b.x, bossH * 0.6, b.y);
+      fov = 36; rate = 2.6;
+    } else {
+      pos = new THREE.Vector3(c.x - bx * 2.1 + rx * 0.62, 1.15, c.y - bz * 2.1 + rz * 0.62);
+      look = new THREE.Vector3(b.x - rx * 0.1, bossH * 0.55, b.y - rz * 0.1);
+      rate = p < 1 ? 5 : 8;
+    }
     var m = new THREE.Matrix4().lookAt(pos, look, new THREE.Vector3(0, 1, 0));
     var q = new THREE.Quaternion().setFromRotationMatrix(m);
-    if (!this.duelCam) this.duelCam = { pos: pos.clone(), quat: q.clone() };
-    return { pos: pos, quat: q };
+    if (!this.duelCam) this.duelCam = { pos: pos.clone(), quat: q.clone(), fov: fov };
+    return { pos: pos, quat: q, fov: fov, rate: rate, p: p };
   };
 
   View.prototype.updateCamera = function (game, rdt) {
@@ -313,9 +325,17 @@
     var prev = this.camBlend;
     this.camBlend = want ? Math.min(1, prev + rdt / 0.9) : Math.max(0, prev - rdt / 0.7);
     if (want) {
-      var tgt = this.duelTarget(game), k = 1 - Math.exp(-rdt * 8);
+      var tgt = this.duelTarget(game), k = 1 - Math.exp(-rdt * tgt.rate);
       this.duelCam.pos.lerp(tgt.pos, k);
       this.duelCam.quat.slerp(tgt.quat, k);
+      this.duelCam.fov += (tgt.fov - this.duelCam.fov) * k;
+      // 클로즈업 중 보스 포효: 한 번 크게 흔들림
+      if (tgt.p > 0.55 && tgt.p < 1 && !game.duel.roared) {
+        game.duel.roared = true;
+        this.shake = 1.2;
+        var bm = this.enemyMeshes[game.duel.boss.uid];
+        if (bm) { if (bm.userData.anim) { if (!bm.userData.anim.trigger("skill")) bm.userData.anim.trigger("attack"); } else this.playAct(bm, "slam"); }
+      }
     } else if (this.camBlend === 0) this.duelCam = null;
     this.shake = Math.max(0, this.shake - rdt * 2.5);
     if (prev !== this.camBlend || this.camBlend > 0 || this.shake > 0) this.applyCamera();
@@ -328,7 +348,7 @@
     if (k > 0 && this.duelCam) {
       cam.position.copy(P.pos).lerp(this.duelCam.pos, e);
       cam.quaternion.copy(P.quat).slerp(this.duelCam.quat, e);
-      cam.fov = P.fov + (58 - P.fov) * e;
+      cam.fov = P.fov + ((this.duelCam.fov || 58) - P.fov) * e;
     } else {
       cam.position.copy(P.pos);
       cam.quaternion.copy(P.quat);
@@ -647,6 +667,12 @@
       var pu = new THREE.Mesh(this.eyeGeo, this.eyeB); pu.scale.setScalar(s * 0.19); pu.position.set(sd * s * 0.36, ey, fz + s * 0.15);
       var hl = new THREE.Mesh(this.eyeGeo, this.eyeW); hl.scale.setScalar(s * 0.07); hl.position.set(sd * s * 0.36 + s * 0.06, ey + s * 0.07, fz + s * 0.3);
       body.add(w, pu, hl);
+      if (type === "boss") {
+        // 보스: 화난 눈썹 (귀엽지만 무섭게)
+        var brow = new THREE.Mesh(this.browGeo || (this.browGeo = new THREE.BoxGeometry(1, 0.22, 0.2)), this.eyeB);
+        brow.scale.setScalar(s * 0.42); brow.position.set(sd * s * 0.34, ey + s * 0.33, fz + s * 0.12); brow.rotation.z = sd * 0.45;
+        body.add(brow);
+      }
       if (type !== "flyer" && type !== "swarm") {
         var ear = this.part(this.earGeo || (this.earGeo = new THREE.SphereGeometry(1, 10, 8)), look.color, 0.1);
         ear.scale.set(s * 0.36, s * 0.36, s * 0.12);
@@ -674,7 +700,7 @@
   // 에셋 모델은 블렌더 동작 클립을 쓰고, 도형 모델은 아래 연출로 동작마다 실루엣이 확실히 다르게 보이게 한다.
   // 대기: 숨쉬기 / 걷기: 통통 뛰기 / 공격: 뒤로 젖혔다가 앞으로 쭉 / 피격: 하얗게 번쩍 + 뒤로 밀림
   // 스킬: 점프 회전 / 보스 예고: 웅크리며 빨갛게 / 보스 내려찍기: 솟았다가 납작
-  var ACT_DUR = { attack: 0.42, hit: 0.26, skill: 0.55, slam: 0.4 };
+  var ACT_DUR = { attack: 0.42, attack2: 0.34, smash: 0.5, hit: 0.26, skill: 0.55, slam: 0.4 };
   View.prototype.playAct = function (m, name) {
     if (!m) return;
     var cur = m.userData.act;
@@ -707,6 +733,14 @@
         if (k < 0.35) { var a = ease(k / 0.35); rx = -0.4 * a; fwd = -0.06 * a; sy *= 1 - 0.14 * a; sx *= 1 + 0.1 * a; }
         else if (k < 0.55) { var b = ease((k - 0.35) / 0.2); rx = -0.4 + 0.9 * b; fwd = -0.06 + 0.26 * b; sy *= 1 + 0.18 * b; sx *= 1 - 0.1 * b; }
         else { var c = 1 - ease((k - 0.55) / 0.45); rx = 0.5 * c; fwd = 0.2 * c; sy *= 1 + 0.18 * c; sx *= 1 - 0.1 * c; }
+      } else if (act.name === "attack2") {
+        // 2타: 옆으로 휘두르기 (몸을 비틀었다가 반대로)
+        var s2 = k < 0.4 ? ease(k / 0.4) : 1 - ease((k - 0.4) / 0.6);
+        spin = (k < 0.4 ? -0.7 : 0.7) * s2; fwd = 0.12 * s2; sx *= 1 + 0.08 * s2;
+      } else if (act.name === "smash") {
+        // 3타 강타: 높이 뛰어 내려찍기
+        if (k < 0.45) { var j = ease(k / 0.45); py += j * 0.32; rx = -0.5 * j; sy *= 1 + 0.2 * j; sx *= 1 - 0.1 * j; }
+        else { var dn = 1 - ease((k - 0.45) / 0.55); py += 0.32 * Math.max(0, dn - 0.6) * 2.5; rx = 0.6 * dn; fwd = 0.2 * dn; sy *= 1 - 0.25 * dn; sx *= 1 + 0.22 * dn; }
       } else if (act.name === "hit") {
         var h = 1 - k;
         fwd = -0.14 * h; rx = -0.45 * h; sx *= 1 + 0.25 * h; sy *= 1 - 0.2 * h;
@@ -943,7 +977,7 @@
           if (!self.spriteFx("fx.upgrade", ev.tower.x, ev.tower.y)) { self.ring(ev.tower.x, ev.tower.y, 0.9, 0xffd54f, 0.5); if (ev.special) self.pillar(ev.tower.x, ev.tower.y, 0xffe082, 0.4, 0.6); }
           break;
         case "shot": act(self.towerMeshes[ev.tower.uid], "attack"); break;
-        case "unitAttack": act(self.unitMeshes[ev.unit.uid], "attack"); break;
+        case "unitAttack": if (!(game.duel && ev.unit === game.cat)) act(self.unitMeshes[ev.unit.uid], "attack"); break;
         case "enemyAttack": act(self.enemyMeshes[ev.enemy.uid], "attack"); break;
         case "duelStart": self.bossHeight = null; break;
         case "duelTelegraph": m = self.enemyMeshes[ev.boss.uid]; if (m && m.userData.anim) m.userData.anim.trigger(ev.attack.id === "wave" ? "skill" : "attack"); break;
@@ -952,6 +986,16 @@
           self.ring(ev.attack.x, ev.attack.y, ev.attack.r, ev.hit ? 0xff5252 : 0xffffff, 0.4);
           if (ev.attack.id === "wave") self.spriteFx("fx.shockwave", ev.attack.x, ev.attack.y, null, ev.attack.r * 2);
           if (ev.hit) self.shake = 1; else self.shake = Math.max(self.shake, 0.35);
+          break;
+        case "heroAttack":
+          m = self.unitMeshes[ev.unit.uid];
+          if (m && m.userData.anim) m.userData.anim.trigger(ev.last ? "skill" : "attack");
+          else if (m) { self.playAct(m, ev.last ? "smash" : ev.combo === 1 ? "attack2" : "attack"); }
+          if (ev.hit) {
+            var hx = (ev.unit.x + ev.target.x) / 2, hy = (ev.unit.y + ev.target.y) / 2;
+            if (!self.spriteFx("fx.kill", hx, hy, 0.5, ev.last ? 1.2 : 0.7)) self.burst(hx, hy, ev.last ? 0xffe082 : 0xffffff, 0.5, ev.last ? 1.1 : 0.55);
+            if (ev.last) self.shake = Math.max(self.shake, 0.5);
+          }
           break;
         case "duelSkill":
           act(self.unitMeshes[game.cat.uid], "skill", true);
