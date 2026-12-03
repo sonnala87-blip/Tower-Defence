@@ -341,7 +341,8 @@
   // ---------------- 피해 ----------------
   G.effArmor = function (e) { return Math.max(0, e.armor - (e.shredUntil > this.time ? e.shred : 0)); };
   G.dmgMult = function (e) {
-    return 1 + (e.vulnUntil > this.time ? e.vuln : 0) + (e.exposeUntil > this.time ? e.expose : 0);
+    var d = this.duel, stag = d && d.boss === e && d.staggerUntil > d.t ? this.data.duel.staggerBonus : 0;
+    return 1 + (e.vulnUntil > this.time ? e.vuln : 0) + (e.exposeUntil > this.time ? e.expose : 0) + stag;
   };
 
   G.damage = function (e, amount, type, opts) {
@@ -459,7 +460,9 @@
 
     if (s.ability) {
       t.abilityCd -= dt;
-      if (t.abilityCd <= 0 && this.castAbility(t, s, s.ability)) t.abilityCd = s.ability.cooldown;
+      // 보스전 중 보스 근처 타워는 능력을 아껴 둔다 (플레이어가 직접 발동)
+      var held = this.duel && dist(t.x, t.y, this.duel.boss.x, this.duel.boss.y) <= s.range + 0.3;
+      if (t.abilityCd <= 0 && !held && this.castAbility(t, s, s.ability)) t.abilityCd = s.ability.cooldown;
       else if (t.abilityCd < 0) t.abilityCd = 0;
     }
   };
@@ -537,16 +540,18 @@
   };
 
   // ---------------- 특수 기술 ----------------
-  G.castAbility = function (t, s, a) {
+  // focus: 보스전에서 플레이어가 지정한 대상 (없으면 자동으로 가장 효과적인 곳)
+  G.castAbility = function (t, s, a, focus) {
     var self = this, spot, list;
+    var F = focus ? { x: focus.x, y: focus.y, n: 1 } : null;
     switch (a.id) {
       case "arrowRain":
-        spot = this.densest(t.x, t.y, s.range, a.radius, true);
+        spot = F || this.densest(t.x, t.y, s.range, a.radius, true);
         if (!spot) return false;
         for (var i = 0; i < a.ticks; i++) this.pending.push({ at: this.time + 0.3 + i * 0.35, kind: "area", x: spot.x, y: spot.y, r: a.radius, dmg: a.damage, dmgType: "physical", air: true, fx: {}, vis: "arrows" });
         break;
       case "headshot":
-        list = this.pickTargets(t.x, t.y, s.range, true, "strongest", 1);
+        list = focus ? [focus] : this.pickTargets(t.x, t.y, s.range, true, "strongest", 1);
         if (!list.length) return false;
         spot = { x: list[0].x, y: list[0].y };
         this.events.push({ type: "beam", tower: t, pts: [{ x: t.x, y: t.y }, spot], color: "#ffffff", flyH: [list[0].flying], thick: true });
@@ -555,14 +560,14 @@
       case "barrage":
         var cand = this.pathSamples.filter(function (p) { return dist(t.x, t.y, p.x, p.y) <= s.range; });
         if (!cand.length || !this.enemiesNear(t.x, t.y, s.range, false).length) return false;
-        var focus = this.densest(t.x, t.y, s.range, 1.5, false);
-        cand.sort(function (p, q) { return dist(p.x, p.y, focus.x, focus.y) - dist(q.x, q.y, focus.x, focus.y); });
+        var fc = F || this.densest(t.x, t.y, s.range, 1.5, false);
+        cand.sort(function (p, q) { return dist(p.x, p.y, fc.x, fc.y) - dist(q.x, q.y, fc.x, fc.y); });
         cand = cand.slice(0, Math.max(a.shells * 2, 8));
         for (var k = 0; k < a.shells; k++) {
           var c = cand[Math.floor(Math.random() * cand.length)];
           this.pending.push({ at: this.time + 0.7 + k * 0.18, kind: "area", x: c.x, y: c.y, r: a.radius, dmg: a.damage, dmgType: "physical", air: true, fx: {}, vis: "shell" });
         }
-        spot = focus;
+        spot = fc;
         break;
       case "shockwave":
       case "quake":
@@ -572,24 +577,24 @@
         spot = { x: t.x, y: t.y, r: s.range };
         break;
       case "meteor":
-        spot = this.densest(t.x, t.y, s.range, a.radius, false);
+        spot = F || this.densest(t.x, t.y, s.range, a.radius, false);
         if (!spot) return false;
         this.pending.push({ at: this.time + 0.9, kind: "meteor", x: spot.x, y: spot.y, r: a.radius, dmg: a.damage, hits: a.rockHits });
         break;
       case "blizzard":
-        spot = this.densest(t.x, t.y, s.range, a.radius, true);
+        spot = F || this.densest(t.x, t.y, s.range, a.radius, true);
         if (!spot) return false;
         this.enemiesNear(spot.x, spot.y, a.radius, true).forEach(function (e) { self.stun(e, a.freeze, true); self.damage(e, a.damage, "magic"); });
         break;
       case "judgment":
-        list = this.pickTargets(t.x, t.y, s.range, true, "strongest", 1);
+        list = focus ? [focus] : this.pickTargets(t.x, t.y, s.range, true, "strongest", 1);
         if (!list.length) return false;
         list[0].expose = a.expose; list[0].exposeUntil = this.time + a.exposeDuration;
         spot = { x: list[0].x, y: list[0].y };
         this.damage(list[0], a.damage, "magic");
         break;
       case "blackhole":
-        spot = this.densest(t.x, t.y, s.range, a.radius, true);
+        spot = F || this.densest(t.x, t.y, s.range, a.radius, true);
         if (!spot) return false;
         this.zones.push({ uid: this.uid++, kind: "hole", x: spot.x, y: spot.y, r: a.radius, dps: a.dps, until: this.time + a.duration });
         this.enemiesNear(spot.x, spot.y, a.radius, true).forEach(function (e) {
@@ -648,6 +653,7 @@
       this.events.push({ type: "respawn", unit: u });
     }
     if (u.dead || u.removed) return;
+    if (this.duel && u === this.cat) return; // 보스전 중에는 플레이어가 직접 조작
 
     // 막고 있던 적 정리
     u.engaged = u.engaged.filter(function (e) { return !e.dead && e.blockedBy === u; });
@@ -736,9 +742,208 @@
     if (def.regen && !u.engaged.length && !target) u.hp = Math.min(u.maxHp, u.hp + def.regen * dt);
   };
 
+  // ---------------- 보스전 (영웅 직접 조작) ----------------
+  // 보스가 영웅 고양이와 마주치면 시작. 영웅·보스는 실제 시간, 나머지는 느리게(slow).
+  // 끝: 보스 처치(win) / 시간 종료(timeout) / 고양이 쓰러짐(catDown) / 게임 종료(end)
+  G.checkDuel = function () {
+    var cfg = this.data.duel;
+    if (!cfg || this.duel || this.result) return;
+    var c = this.cat;
+    if (c.dead) return;
+    for (var i = 0; i < this.enemies.length; i++) {
+      var e = this.enemies[i];
+      if (e.boss && !e.dead && !e.flying && (e.duelReadyAt || 0) <= this.time && dist(c.x, c.y, e.x, e.y) <= cfg.triggerRange) {
+        this.startDuel(e);
+        return;
+      }
+    }
+  };
+
+  G.startDuel = function (boss) {
+    var cfg = this.data.duel, c = this.cat;
+    c.engaged.forEach(function (e) { if (e !== boss && e.blockedBy === c) e.blockedBy = null; });
+    if (boss.blockedBy && boss.blockedBy !== c) this.release(boss);
+    boss.blockedBy = c;
+    c.engaged = [boss];
+    c.moving = false;
+    this.duel = {
+      boss: boss, t: 0, duration: cfg.duration, slow: cfg.slow,
+      arena: { x: boss.x, y: boss.y, r: cfg.arenaRadius },
+      attacks: [], nextAttack: cfg.firstAttack, attackN: 0, cds: {},
+      dir: { x: 0, y: 0 }, moveTo: null, dashUntil: 0, dashX: 0, dashY: 0, invulnUntil: 0,
+      staggerUntil: 0, catCd: 0, stats: { heroDamage: 0, hits: 0, dodges: 0, towerSkills: 0 }
+    };
+    this.events.push({ type: "duelStart", boss: boss });
+  };
+
+  G.endDuel = function (reason) {
+    var d = this.duel;
+    if (!d) return;
+    var b = d.boss, c = this.cat, cfg = this.data.duel;
+    if (!b.dead) {
+      if (b.blockedBy === c) b.blockedBy = null;
+      b.duelReadyAt = this.time + cfg.retriggerDelay;
+    }
+    c.engaged = c.engaged.filter(function (e) { return e !== b; });
+    c.homeX = c.x; c.homeY = c.y; c.walking = false;
+    this.duel = null;
+    this.events.push({ type: "duelEnd", reason: reason, boss: b, stats: d.stats });
+  };
+
+  // 이동 입력: 방향(키보드·조이스틱, 월드 좌표) 또는 목표 지점(탭)
+  G.duelDir = function (dx, dy) {
+    var d = this.duel;
+    if (!d) return;
+    var l = Math.hypot(dx, dy);
+    d.dir = l > 1 ? { x: dx / l, y: dy / l } : { x: dx, y: dy };
+    if (l > 0.01) d.moveTo = null;
+  };
+  G.duelMoveTo = function (x, y) {
+    if (this.duel) { this.duel.moveTo = { x: x, y: y }; this.duel.dir = { x: 0, y: 0 }; }
+  };
+
+  G.duelSkillState = function (id) {
+    var d = this.duel, sk = this.data.duel.skills[id];
+    if (!d || !sk) return null;
+    var left = Math.max(0, (d.cds[id] || 0) - d.t);
+    return { id: id, name: sk.name, key: sk.key, cooldown: sk.cooldown, left: left, ready: left <= 0 && !this.cat.dead };
+  };
+
+  G.duelSkill = function (id) {
+    var d = this.duel, cfg = this.data.duel, sk = cfg.skills[id], c = this.cat, self = this;
+    var st = this.duelSkillState(id);
+    if (!st || !st.ready) return false;
+    d.cds[id] = d.t + sk.cooldown;
+    if (id === "spin") {
+      this.enemiesNear(c.x, c.y, sk.radius, false).forEach(function (e) { d.stats.heroDamage += self.damage(e, sk.damage, "physical"); });
+    } else if (id === "dash") {
+      var dx = d.dir.x, dy = d.dir.y;
+      if (!dx && !dy && d.moveTo) { dx = d.moveTo.x - c.x; dy = d.moveTo.y - c.y; }
+      if (!dx && !dy) { dx = c.x - d.boss.x; dy = c.y - d.boss.y; } // 입력이 없으면 보스 반대쪽으로 구르기
+      var l = Math.hypot(dx, dy) || 1;
+      d.dashX = dx / l; d.dashY = dy / l;
+      d.dashUntil = d.t + sk.time;
+      d.invulnUntil = d.t + sk.invuln;
+      d.moveTo = null;
+    } else if (id === "roar") {
+      c.hp = Math.min(c.maxHp, c.hp + c.maxHp * sk.healPct);
+      this.units.forEach(function (u) {
+        if (u !== c && !u.dead && u.kind !== "rock" && dist(u.x, u.y, c.x, c.y) <= sk.radius) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * sk.healPct);
+      });
+    }
+    this.events.push({ type: "duelSkill", id: id, name: sk.name, x: c.x, y: c.y, r: sk.radius || 0 });
+    return true;
+  };
+
+  // 보스를 사거리 안에 둔 특수 능력 타워 목록 (보스전 중 직접 발동)
+  G.duelTowers = function () {
+    var d = this.duel, self = this;
+    if (!d) return [];
+    var out = [];
+    this.towers.forEach(function (t) {
+      var s = self.towerStats(t);
+      if (!s.ability) return;
+      var inRange = dist(t.x, t.y, d.boss.x, d.boss.y) <= s.range + 0.3;
+      if (!inRange) return;
+      out.push({ uid: t.uid, name: s.ability.name, tower: s.name, ready: t.abilityCd <= 0, left: Math.max(0, t.abilityCd), color: s.color });
+    });
+    return out;
+  };
+
+  G.duelTowerSkill = function (uid) {
+    var d = this.duel, t = this.towerByUid(uid);
+    if (!d || !t) return false;
+    var s = this.towerStats(t);
+    if (!s.ability || t.abilityCd > 0 || dist(t.x, t.y, d.boss.x, d.boss.y) > s.range + 0.3) return false;
+    if (!this.castAbility(t, s, s.ability, d.boss)) return false;
+    t.abilityCd = s.ability.cooldown;
+    d.stats.towerSkills++;
+    return true;
+  };
+
+  G.updateDuel = function (dt) {
+    var d = this.duel, cfg = this.data.duel, c = this.cat, b = d.boss, self = this;
+    d.t += dt;
+    if (b.dead) return this.endDuel("win");
+    if (c.dead) return this.endDuel("catDown");
+    if (d.t >= d.duration) return this.endDuel("timeout");
+
+    // 이동 (아레나 안, 보스 몸 안으로는 못 들어감)
+    var spd = c.def.speed * cfg.heroSpeedMult, mx = 0, my = 0;
+    if (d.dashUntil > d.t) { mx = d.dashX; my = d.dashY; spd = cfg.skills.dash.distance / cfg.skills.dash.time; }
+    else if (d.dir.x || d.dir.y) { mx = d.dir.x; my = d.dir.y; }
+    else if (d.moveTo) {
+      var tx = d.moveTo.x - c.x, ty = d.moveTo.y - c.y, tl = Math.hypot(tx, ty);
+      if (tl < 0.06) d.moveTo = null; else { mx = tx / tl; my = ty / tl; spd = Math.min(spd, tl / dt); }
+    }
+    if (mx || my) {
+      var nx = c.x + mx * spd * dt, ny = c.y + my * spd * dt;
+      var ax = nx - d.arena.x, ay = ny - d.arena.y, al = Math.hypot(ax, ay);
+      if (al > d.arena.r) { nx = d.arena.x + ax / al * d.arena.r; ny = d.arena.y + ay / al * d.arena.r; }
+      var bx = nx - b.x, by = ny - b.y, bl = Math.hypot(bx, by), core = cfg.bossBody;
+      if (bl < core) { bl = bl || 0.001; nx = b.x + bx / bl * core; ny = b.y + by / bl * core; }
+      nx = Math.max(0.2, Math.min(this.cols - 0.2, nx)); ny = Math.max(0.2, Math.min(this.rows - 0.2, ny));
+      c.x = nx; c.y = ny;
+      c.walking = true;
+    } else c.walking = false;
+    c.facing = Math.atan2(b.x - c.x, b.y - c.y);
+    c.homeX = c.x; c.homeY = c.y;
+
+    // 자동 공격 (가까우면)
+    d.catCd -= dt;
+    if (d.catCd <= 0 && dist(c.x, c.y, b.x, b.y) <= cfg.heroReach) {
+      d.catCd = c.def.interval;
+      d.stats.heroDamage += this.damage(b, c.def.damage * cfg.heroDamageMult, "physical");
+      this.events.push({ type: "unitAttack", unit: c, target: b });
+    }
+    if (d.catCd < 0) d.catCd = 0;
+
+    // 보스 공격: 예고 원 → 잠시 뒤 피해. 피하면 보스가 비틀거려 받는 피해 증가
+    if (d.staggerUntil <= d.t) d.nextAttack -= dt;
+    if (d.nextAttack <= 0) {
+      var p = cfg.pattern[d.attackN % cfg.pattern.length];
+      d.attackN++;
+      var at = p.target === "self" ? { x: b.x, y: b.y } : { x: c.x, y: c.y };
+      var a = { id: p.id, name: p.name, x: at.x, y: at.y, r: p.radius, start: d.t, at: d.t + p.warn, damage: p.damage };
+      d.attacks.push(a);
+      d.nextAttack = p.interval;
+      this.events.push({ type: "duelTelegraph", attack: a, boss: b });
+    }
+    d.attacks = d.attacks.filter(function (a) {
+      if (a.at > d.t) return true;
+      var hit = !c.dead && dist(c.x, c.y, a.x, a.y) <= a.r && d.invulnUntil <= d.t;
+      if (hit) {
+        c.hp -= Math.max(1, a.damage - c.def.armor);
+        d.stats.hits++;
+        if (c.hp <= 0) self.killUnit(c, false);
+      } else if (dist(c.x, c.y, b.x, b.y) <= cfg.staggerRange) {
+        d.stats.dodges++;
+        d.staggerUntil = d.t + cfg.staggerTime;
+      }
+      self.events.push({ type: "duelImpact", attack: a, hit: hit, stagger: !hit && d.staggerUntil > d.t, boss: b });
+      return false;
+    });
+  };
+
+  // 디버그: 고양이 바로 앞 길에 보스 소환
+  G.debugSpawnBoss = function () {
+    var c = this.cat, best = null, bd = Infinity;
+    this.pathSamples.forEach(function (s) { var dd = dist(s.x, s.y, c.x, c.y); if (dd < bd) { bd = dd; best = s; } });
+    if (!best) return null;
+    this.spawn({ enemy: "boss", path: best.path });
+    var e = this.enemies[this.enemies.length - 1];
+    e.d = Math.max(0, best.d - 2.2);
+    var p = pointAt(e.path, e.d);
+    e.x = p.x; e.y = p.y;
+    e.duelReadyAt = 0;
+    return e;
+  };
+
   // ---------------- 메인 업데이트 ----------------
   G.update = function (dt) {
     if (this.result) return;
+    // 보스전: 영웅·보스는 실제 시간, 나머지 세계는 느리게
+    if (this.duel) { this.updateDuel(dt); if (this.duel) dt *= this.duel.slow; }
     this.time += dt;
     var eco = this.data.economy, self = this, i;
 
@@ -774,7 +979,8 @@
         var b = e.blockedBy;
         e.dirX = b.x - e.x; e.dirY = b.y - e.y;
         e.atkCd -= dt;
-        if (e.atkCd <= 0 && dist(e.x, e.y, b.x, b.y) <= 0.75 && e.def.attack > 0) {
+        var inDuel = this.duel && this.duel.boss === e;
+        if (!inDuel && e.atkCd <= 0 && dist(e.x, e.y, b.x, b.y) <= 0.75 && e.def.attack > 0) {
           e.atkCd = e.def.attackInterval;
           if (b.kind === "rock") b.hp -= 1;
           else b.hp -= Math.max(1, e.def.attack - b.def.armor);
@@ -811,6 +1017,7 @@
     this.towers.forEach(function (t) { self.updateTower(t, dt); });
     this.units.slice().forEach(function (u) { self.updateUnit(u, dt); });
     this.runPending();
+    this.checkDuel();
 
     // 투사체
     for (i = 0; i < this.projectiles.length; i++) {
@@ -825,6 +1032,7 @@
 
     if (this.lives <= 0) {
       this.finishLog();
+      if (this.duel) this.endDuel("end");
       this.result = { win: false, stars: 0 };
       this.events.push({ type: "end", result: this.result });
       return;
@@ -836,6 +1044,7 @@
       this.finishLog();
       if (this.waveIndex >= this.totalWaves()) {
         var stars = this.lives >= eco.lives ? 3 : this.lives >= 10 ? 2 : 1;
+        if (this.duel) this.endDuel("win");
         this.result = { win: true, stars: stars };
         this.events.push({ type: "end", result: this.result });
       } else {

@@ -139,6 +139,24 @@
         "regen": 8, "respawn": 12, "guard": 1.2, "color": "#ffb74d" }
     },
 
+    // 보스전: 보스가 영웅 고양이와 마주치면 영웅 시점으로 바뀌고 직접 조작
+    // slow = 나머지 세계의 시간 배율, duration = 보스전 길이(초), heroDamageMult = 보스전 중 고양이 공격 배율
+    "duel": {
+      "triggerRange": 1.3, "duration": 30, "slow": 0.35, "arenaRadius": 3.2, "bossBody": 0.55,
+      "heroSpeedMult": 1.1, "heroDamageMult": 3, "heroReach": 0.95,
+      "firstAttack": 2.2, "staggerTime": 2.5, "staggerBonus": 0.5, "staggerRange": 2.4, "retriggerDelay": 12,
+      "pattern": [
+        { "id": "slam", "name": "내려찍기", "target": "hero", "radius": 0.9, "warn": 1.1, "damage": 90, "interval": 2.4 },
+        { "id": "slam", "name": "내려찍기", "target": "hero", "radius": 0.9, "warn": 0.9, "damage": 90, "interval": 2.6 },
+        { "id": "wave", "name": "충격파",   "target": "self", "radius": 1.9, "warn": 1.4, "damage": 70, "interval": 3.2 }
+      ],
+      "skills": {
+        "spin": { "name": "회전 베기",   "key": "Q", "cooldown": 5,   "radius": 1.3, "damage": 150, "desc": "주변 적 모두에게 150 피해" },
+        "dash": { "name": "구르기",      "key": "E", "cooldown": 2.5, "distance": 2.2, "time": 0.25, "invuln": 0.4, "desc": "이동 방향으로 굴러 공격을 피함 (잠깐 무적)" },
+        "roar": { "name": "용기의 함성", "key": "R", "cooldown": 14,  "radius": 2.5, "healPct": 0.35, "desc": "고양이와 주변 병사 체력 35% 회복" }
+      }
+    },
+
     "enemies": {
       "grunt":   { "name": "졸개",   "hp": 40,   "speed": 1.0, "armor": 0, "reward": 5,   "lifeDamage": 1,  "flying": false, "attack": 5,  "attackInterval": 1.0 },
       "runner":  { "name": "질주자", "hp": 25,   "speed": 2.0, "armor": 0, "reward": 6,   "lifeDamage": 1,  "flying": false, "attack": 3,  "attackInterval": 0.8 },
