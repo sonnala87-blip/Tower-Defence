@@ -209,6 +209,38 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
   #dTowers { max-width: 40%; }
 }
 
+/* 보스전: 평타·자동 설정·등장 연출 */
+.dright { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+#dOpts { display: flex; gap: 6px; }
+#dOpts button { pointer-events: auto; min-height: 32px; font-size: 11px; padding: 0 10px; background: rgba(26, 35, 80, 0.85); border: 1px solid rgba(212, 175, 55, 0.6); }
+#dOpts button.on { background: #2e7d32; border-color: #a5d6a7; }
+#dSkills { align-items: flex-end; }
+button.dattack {
+  width: 96px; height: 96px; border-radius: 50%; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 40% 35%, #ffb74d, #e8833a 70%); border: 3px solid #d4af37; color: #fff; font-size: 15px;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); touch-action: manipulation; pointer-events: auto;
+}
+button.dattack.cool { filter: brightness(0.8); transform: scale(0.95); }
+.dcombo { font-size: 10px; opacity: 0.9; }
+#duelIntro {
+  position: fixed; inset: 0; z-index: 8; pointer-events: none; opacity: 0; transition: opacity 0.4s;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 11vh;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 40%, rgba(60, 0, 0, 0.55) 80%, rgba(20, 0, 0, 0.85) 100%);
+}
+#duelIntro.show { opacity: 1; }
+#duelIntro::before, #duelIntro::after { content: ""; position: absolute; left: 0; right: 0; height: 9vh; background: #000; transition: transform 0.5s; }
+#duelIntro::before { top: 0; transform: translateY(-100%); }
+#duelIntro::after { bottom: 0; transform: translateY(100%); }
+#duelIntro.show::before, #duelIntro.show::after { transform: none; }
+.di-sub { font-size: 14px; letter-spacing: 6px; color: #ff8a80; font-weight: 800; }
+.di-name { font-size: 40px; font-weight: 900; color: #fff; text-shadow: 0 0 14px #ff1744, 0 3px 0 #000; }
+body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
+@media (max-height: 460px) {
+  button.dattack { width: 74px; height: 74px; font-size: 13px; }
+  .di-name { font-size: 30px; }
+  #dOpts button { min-height: 28px; }
+}
+
 </style>
 </head>
 <body>
@@ -254,12 +286,13 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
   <div class="dt-row"><b id="dBossName">보스</b><span id="dStagger" class="hidden">빈틈! 피해 +50%</span><span class="spacer"></span><span id="dTime"></span></div>
   <div class="dt-bar"><div id="dBossHp"></div></div>
   <div class="dt-row small"><span>영웅 고양이</span><div class="dt-bar cat"><div id="dCatHp"></div></div></div>
-  <div class="dt-help">끌어서(또는 WASD) 이동 · 빨간 원이 차오르면 피하기 · 피하면 보스에게 빈틈</div>
+  <div class="dt-help">끌어서(또는 WASD) 이동 · F 평타 연타(3타 강타) · 빨간 원이 차오르면 피하기 · 피하면 보스에게 빈틈</div>
 </div>
 <div id="duelBar" class="hidden">
   <div id="dTowers"></div>
-  <div id="dSkills"></div>
+  <div class="dright"><div id="dOpts"></div><div id="dSkills"></div></div>
 </div>
+<div id="duelIntro"><div class="di-sub">보스 등장</div><div id="diName" class="di-name">보스</div></div>
 <div id="joy" class="hidden"><div id="joyKnob"></div></div>
 
 <div id="debug" class="hidden">
@@ -555,16 +588,18 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
     },
 
     // 보스전: 보스가 영웅 고양이와 마주치면 영웅 시점으로 바뀌고 직접 조작
-    // slow = 나머지 세계의 시간 배율, duration = 보스전 길이(초), heroDamageMult = 보스전 중 고양이 공격 배율
+    // slow = 나머지 세계의 시간 배율, duration = 보스전 길이(초), heroDamageMult = 보스전 중 고양이 평타 배율, intro = 보스 등장 연출 시간(초, 이 동안 세계 정지)
     "duel": {
-      "triggerRange": 1.3, "duration": 30, "slow": 0.35, "arenaRadius": 3.2, "bossBody": 0.55,
-      "heroSpeedMult": 1.1, "heroDamageMult": 3, "heroReach": 0.95,
+      "triggerRange": 1.3, "intro": 2.8, "duration": 30, "slow": 0.35, "arenaRadius": 3.2, "bossBody": 0.55,
+      "heroSpeedMult": 1.1, "heroDamageMult": 2,
       "firstAttack": 2.2, "staggerTime": 2.5, "staggerBonus": 0.5, "staggerRange": 2.4, "retriggerDelay": 12,
       "pattern": [
         { "id": "slam", "name": "내려찍기", "target": "hero", "radius": 0.9, "warn": 1.1, "damage": 90, "interval": 2.4 },
         { "id": "slam", "name": "내려찍기", "target": "hero", "radius": 0.9, "warn": 0.9, "damage": 90, "interval": 2.6 },
         { "id": "wave", "name": "충격파",   "target": "self", "radius": 1.9, "warn": 1.4, "damage": 70, "interval": 3.2 }
       ],
+      "attack": { "name": "평타", "key": "F", "cooldown": 0.32, "comboWindow": 0.75, "combo": [1, 1, 1.8], "reach": 1.1, "lunge": 0.4,
+        "desc": "누를 때마다 1타·2타·3타(강타) 연속 베기" },
       "skills": {
         "spin": { "name": "회전 베기",   "key": "Q", "cooldown": 5,   "radius": 1.3, "damage": 150, "desc": "주변 적 모두에게 150 피해" },
         "dash": { "name": "구르기",      "key": "E", "cooldown": 2.5, "distance": 2.2, "time": 0.25, "invuln": 0.4, "desc": "이동 방향으로 굴러 공격을 피함 (잠깐 무적)" },
@@ -734,6 +769,7 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
     // 영웅 고양이: 성 앞 길에서 시작
     var last = this.pathSamples.filter(function (s) { return s.path === 0; });
     var start = last[Math.max(0, last.length - 8)];
+    this.duelOpts = { autoHero: false, autoTowers: false }; // 보스전 자동 공격 설정 (고양이 평타, 타워 능력)
     this.cat = this.makeUnit("cat", null, start.x, start.y);
     this.cat.homeX = start.x; this.cat.homeY = start.y;
     this.units.push(this.cat);
@@ -1395,7 +1431,8 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
     c.engaged = [boss];
     c.moving = false;
     this.duel = {
-      boss: boss, t: 0, duration: cfg.duration, slow: cfg.slow,
+      boss: boss, t: 0, duration: cfg.duration, slow: cfg.slow, intro: cfg.intro || 0, introTotal: cfg.intro || 0,
+      combo: 0, lastAtk: -9, atkReadyAt: 0,
       arena: { x: boss.x, y: boss.y, r: cfg.arenaRadius },
       attacks: [], nextAttack: cfg.firstAttack, attackN: 0, cds: {},
       dir: { x: 0, y: 0 }, moveTo: null, dashUntil: 0, dashX: 0, dashY: 0, invulnUntil: 0,
@@ -1430,11 +1467,39 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
     if (this.duel) { this.duel.moveTo = { x: x, y: y }; this.duel.dir = { x: 0, y: 0 }; }
   };
 
+  // 평타: 누를 때마다 1타 → 2타 → 3타(강타) 연속기. 보스 쪽으로 살짝 파고들며 벤다
+  G.duelAttackState = function () {
+    var d = this.duel;
+    if (!d) return null;
+    var a = this.data.duel.attack;
+    return { ready: d.intro <= 0 && d.atkReadyAt <= d.t && !this.cat.dead, next: d.t - d.lastAtk <= a.comboWindow ? (d.combo + 1) % a.combo.length : 0 };
+  };
+  G.duelAttack = function () {
+    var st = this.duelAttackState();
+    if (!st || !st.ready) return false;
+    var d = this.duel, a = this.data.duel.attack, cfg = this.data.duel, c = this.cat, b = d.boss;
+    d.combo = st.next;
+    d.lastAtk = d.t;
+    d.atkReadyAt = d.t + a.cooldown * (d.combo === a.combo.length - 1 ? 1.6 : 1);
+    var dx = b.x - c.x, dy = b.y - c.y, l = Math.hypot(dx, dy) || 1;
+    var step = Math.max(0, Math.min(a.lunge, l - cfg.bossBody));
+    c.x += dx / l * step; c.y += dy / l * step;
+    c.facing = Math.atan2(dx, dy);
+    var hit = dist(c.x, c.y, b.x, b.y) <= a.reach, dmg = 0;
+    if (hit) {
+      dmg = this.damage(b, c.def.damage * cfg.heroDamageMult * a.combo[d.combo], "physical");
+      d.stats.heroDamage += dmg;
+    }
+    this.events.push({ type: "heroAttack", unit: c, target: b, combo: d.combo, last: d.combo === a.combo.length - 1, hit: hit, damage: dmg });
+    this.events.push({ type: "unitAttack", unit: c, target: b });
+    return true;
+  };
+
   G.duelSkillState = function (id) {
     var d = this.duel, sk = this.data.duel.skills[id];
     if (!d || !sk) return null;
     var left = Math.max(0, (d.cds[id] || 0) - d.t);
-    return { id: id, name: sk.name, key: sk.key, cooldown: sk.cooldown, left: left, ready: left <= 0 && !this.cat.dead };
+    return { id: id, name: sk.name, key: sk.key, cooldown: sk.cooldown, left: left, ready: left <= 0 && !this.cat.dead && d.intro <= 0 };
   };
 
   G.duelSkill = function (id) {
@@ -1480,7 +1545,7 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
 
   G.duelTowerSkill = function (uid) {
     var d = this.duel, t = this.towerByUid(uid);
-    if (!d || !t) return false;
+    if (!d || !t || d.intro > 0) return false;
     var s = this.towerStats(t);
     if (!s.ability || t.abilityCd > 0 || dist(t.x, t.y, d.boss.x, d.boss.y) > s.range + 0.3) return false;
     if (!this.castAbility(t, s, s.ability, d.boss)) return false;
@@ -1491,6 +1556,7 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
 
   G.updateDuel = function (dt) {
     var d = this.duel, cfg = this.data.duel, c = this.cat, b = d.boss, self = this;
+    if (d.intro > 0) { d.intro = Math.max(0, d.intro - dt); c.walking = false; c.facing = Math.atan2(b.x - c.x, b.y - c.y); return; }
     d.t += dt;
     if (b.dead) return this.endDuel("win");
     if (c.dead) return this.endDuel("catDown");
@@ -1517,14 +1583,9 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
     c.facing = Math.atan2(b.x - c.x, b.y - c.y);
     c.homeX = c.x; c.homeY = c.y;
 
-    // 자동 공격 (가까우면)
-    d.catCd -= dt;
-    if (d.catCd <= 0 && dist(c.x, c.y, b.x, b.y) <= cfg.heroReach) {
-      d.catCd = c.def.interval;
-      d.stats.heroDamage += this.damage(b, c.def.damage * cfg.heroDamageMult, "physical");
-      this.events.push({ type: "unitAttack", unit: c, target: b });
-    }
-    if (d.catCd < 0) d.catCd = 0;
+    // 자동 공격 설정: 고양이 평타 / 주변 타워 능력
+    if (this.duelOpts.autoHero && d.atkReadyAt <= d.t && dist(c.x, c.y, b.x, b.y) <= cfg.attack.reach + cfg.attack.lunge) this.duelAttack();
+    if (this.duelOpts.autoTowers) this.duelTowers().forEach(function (x) { if (x.ready) self.duelTowerSkill(x.uid); });
 
     // 보스 공격: 예고 원 → 잠시 뒤 피해. 피하면 보스가 비틀거려 받는 피해 증가
     if (d.staggerUntil <= d.t) d.nextAttack -= dt;
@@ -1571,7 +1632,8 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
   G.update = function (dt) {
     if (this.result) return;
     // 보스전: 영웅·보스는 실제 시간, 나머지 세계는 느리게
-    if (this.duel) { this.updateDuel(dt); if (this.duel) dt *= this.duel.slow; }
+    // 보스 등장 연출(intro) 동안은 세계가 멈춤
+    if (this.duel) { this.updateDuel(dt); if (this.duel) dt *= this.duel.intro > 0 ? 0 : this.duel.slow; }
     this.time += dt;
     var eco = this.data.economy, self = this, i;
 
@@ -2299,12 +2361,24 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
     bx /= l; bz /= l;
     var rx = -bz, rz = bx; // 오른쪽
     var bossH = this.bossHeight || 1.4;
-    var pos = new THREE.Vector3(c.x - bx * 2.1 + rx * 0.62, 1.15, c.y - bz * 2.1 + rz * 0.62);
-    var look = new THREE.Vector3(b.x - rx * 0.1, bossH * 0.55, b.y - rz * 0.1);
+    var pos, look, fov = 58, rate = 8, d = game.duel;
+    // 보스 등장 연출: 어깨 너머 → 보스 얼굴로 천천히 밀고 들어가 클로즈업(아래에서 올려다봄) → 어깨 너머로 복귀
+    var p = d.introTotal > 0 ? 1 - d.intro / d.introTotal : 1;
+    if (p > 0.3 && p < 0.86) {
+      var dist = Math.hypot(b.x - c.x, b.y - c.y);
+      var near = Math.max(1.2, Math.min(1.9, dist + 0.2));
+      pos = new THREE.Vector3(b.x - bx * near + rx * 0.2, bossH * 0.32, b.y - bz * near + rz * 0.2);
+      look = new THREE.Vector3(b.x, bossH * 0.6, b.y);
+      fov = 36; rate = 2.6;
+    } else {
+      pos = new THREE.Vector3(c.x - bx * 2.1 + rx * 0.62, 1.15, c.y - bz * 2.1 + rz * 0.62);
+      look = new THREE.Vector3(b.x - rx * 0.1, bossH * 0.55, b.y - rz * 0.1);
+      rate = p < 1 ? 5 : 8;
+    }
     var m = new THREE.Matrix4().lookAt(pos, look, new THREE.Vector3(0, 1, 0));
     var q = new THREE.Quaternion().setFromRotationMatrix(m);
-    if (!this.duelCam) this.duelCam = { pos: pos.clone(), quat: q.clone() };
-    return { pos: pos, quat: q };
+    if (!this.duelCam) this.duelCam = { pos: pos.clone(), quat: q.clone(), fov: fov };
+    return { pos: pos, quat: q, fov: fov, rate: rate, p: p };
   };
 
   View.prototype.updateCamera = function (game, rdt) {
@@ -2312,9 +2386,17 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
     var prev = this.camBlend;
     this.camBlend = want ? Math.min(1, prev + rdt / 0.9) : Math.max(0, prev - rdt / 0.7);
     if (want) {
-      var tgt = this.duelTarget(game), k = 1 - Math.exp(-rdt * 8);
+      var tgt = this.duelTarget(game), k = 1 - Math.exp(-rdt * tgt.rate);
       this.duelCam.pos.lerp(tgt.pos, k);
       this.duelCam.quat.slerp(tgt.quat, k);
+      this.duelCam.fov += (tgt.fov - this.duelCam.fov) * k;
+      // 클로즈업 중 보스 포효: 한 번 크게 흔들림
+      if (tgt.p > 0.55 && tgt.p < 1 && !game.duel.roared) {
+        game.duel.roared = true;
+        this.shake = 1.2;
+        var bm = this.enemyMeshes[game.duel.boss.uid];
+        if (bm) { if (bm.userData.anim) { if (!bm.userData.anim.trigger("skill")) bm.userData.anim.trigger("attack"); } else this.playAct(bm, "slam"); }
+      }
     } else if (this.camBlend === 0) this.duelCam = null;
     this.shake = Math.max(0, this.shake - rdt * 2.5);
     if (prev !== this.camBlend || this.camBlend > 0 || this.shake > 0) this.applyCamera();
@@ -2327,7 +2409,7 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
     if (k > 0 && this.duelCam) {
       cam.position.copy(P.pos).lerp(this.duelCam.pos, e);
       cam.quaternion.copy(P.quat).slerp(this.duelCam.quat, e);
-      cam.fov = P.fov + (58 - P.fov) * e;
+      cam.fov = P.fov + ((this.duelCam.fov || 58) - P.fov) * e;
     } else {
       cam.position.copy(P.pos);
       cam.quaternion.copy(P.quat);
@@ -2646,6 +2728,12 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
       var pu = new THREE.Mesh(this.eyeGeo, this.eyeB); pu.scale.setScalar(s * 0.19); pu.position.set(sd * s * 0.36, ey, fz + s * 0.15);
       var hl = new THREE.Mesh(this.eyeGeo, this.eyeW); hl.scale.setScalar(s * 0.07); hl.position.set(sd * s * 0.36 + s * 0.06, ey + s * 0.07, fz + s * 0.3);
       body.add(w, pu, hl);
+      if (type === "boss") {
+        // 보스: 화난 눈썹 (귀엽지만 무섭게)
+        var brow = new THREE.Mesh(this.browGeo || (this.browGeo = new THREE.BoxGeometry(1, 0.22, 0.2)), this.eyeB);
+        brow.scale.setScalar(s * 0.42); brow.position.set(sd * s * 0.34, ey + s * 0.33, fz + s * 0.12); brow.rotation.z = sd * 0.45;
+        body.add(brow);
+      }
       if (type !== "flyer" && type !== "swarm") {
         var ear = this.part(this.earGeo || (this.earGeo = new THREE.SphereGeometry(1, 10, 8)), look.color, 0.1);
         ear.scale.set(s * 0.36, s * 0.36, s * 0.12);
@@ -2673,7 +2761,7 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
   // 에셋 모델은 블렌더 동작 클립을 쓰고, 도형 모델은 아래 연출로 동작마다 실루엣이 확실히 다르게 보이게 한다.
   // 대기: 숨쉬기 / 걷기: 통통 뛰기 / 공격: 뒤로 젖혔다가 앞으로 쭉 / 피격: 하얗게 번쩍 + 뒤로 밀림
   // 스킬: 점프 회전 / 보스 예고: 웅크리며 빨갛게 / 보스 내려찍기: 솟았다가 납작
-  var ACT_DUR = { attack: 0.42, hit: 0.26, skill: 0.55, slam: 0.4 };
+  var ACT_DUR = { attack: 0.42, attack2: 0.34, smash: 0.5, hit: 0.26, skill: 0.55, slam: 0.4 };
   View.prototype.playAct = function (m, name) {
     if (!m) return;
     var cur = m.userData.act;
@@ -2706,6 +2794,14 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
         if (k < 0.35) { var a = ease(k / 0.35); rx = -0.4 * a; fwd = -0.06 * a; sy *= 1 - 0.14 * a; sx *= 1 + 0.1 * a; }
         else if (k < 0.55) { var b = ease((k - 0.35) / 0.2); rx = -0.4 + 0.9 * b; fwd = -0.06 + 0.26 * b; sy *= 1 + 0.18 * b; sx *= 1 - 0.1 * b; }
         else { var c = 1 - ease((k - 0.55) / 0.45); rx = 0.5 * c; fwd = 0.2 * c; sy *= 1 + 0.18 * c; sx *= 1 - 0.1 * c; }
+      } else if (act.name === "attack2") {
+        // 2타: 옆으로 휘두르기 (몸을 비틀었다가 반대로)
+        var s2 = k < 0.4 ? ease(k / 0.4) : 1 - ease((k - 0.4) / 0.6);
+        spin = (k < 0.4 ? -0.7 : 0.7) * s2; fwd = 0.12 * s2; sx *= 1 + 0.08 * s2;
+      } else if (act.name === "smash") {
+        // 3타 강타: 높이 뛰어 내려찍기
+        if (k < 0.45) { var j = ease(k / 0.45); py += j * 0.32; rx = -0.5 * j; sy *= 1 + 0.2 * j; sx *= 1 - 0.1 * j; }
+        else { var dn = 1 - ease((k - 0.45) / 0.55); py += 0.32 * Math.max(0, dn - 0.6) * 2.5; rx = 0.6 * dn; fwd = 0.2 * dn; sy *= 1 - 0.25 * dn; sx *= 1 + 0.22 * dn; }
       } else if (act.name === "hit") {
         var h = 1 - k;
         fwd = -0.14 * h; rx = -0.45 * h; sx *= 1 + 0.25 * h; sy *= 1 - 0.2 * h;
@@ -2942,7 +3038,7 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
           if (!self.spriteFx("fx.upgrade", ev.tower.x, ev.tower.y)) { self.ring(ev.tower.x, ev.tower.y, 0.9, 0xffd54f, 0.5); if (ev.special) self.pillar(ev.tower.x, ev.tower.y, 0xffe082, 0.4, 0.6); }
           break;
         case "shot": act(self.towerMeshes[ev.tower.uid], "attack"); break;
-        case "unitAttack": act(self.unitMeshes[ev.unit.uid], "attack"); break;
+        case "unitAttack": if (!(game.duel && ev.unit === game.cat)) act(self.unitMeshes[ev.unit.uid], "attack"); break;
         case "enemyAttack": act(self.enemyMeshes[ev.enemy.uid], "attack"); break;
         case "duelStart": self.bossHeight = null; break;
         case "duelTelegraph": m = self.enemyMeshes[ev.boss.uid]; if (m && m.userData.anim) m.userData.anim.trigger(ev.attack.id === "wave" ? "skill" : "attack"); break;
@@ -2951,6 +3047,16 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
           self.ring(ev.attack.x, ev.attack.y, ev.attack.r, ev.hit ? 0xff5252 : 0xffffff, 0.4);
           if (ev.attack.id === "wave") self.spriteFx("fx.shockwave", ev.attack.x, ev.attack.y, null, ev.attack.r * 2);
           if (ev.hit) self.shake = 1; else self.shake = Math.max(self.shake, 0.35);
+          break;
+        case "heroAttack":
+          m = self.unitMeshes[ev.unit.uid];
+          if (m && m.userData.anim) m.userData.anim.trigger(ev.last ? "skill" : "attack");
+          else if (m) { self.playAct(m, ev.last ? "smash" : ev.combo === 1 ? "attack2" : "attack"); }
+          if (ev.hit) {
+            var hx = (ev.unit.x + ev.target.x) / 2, hy = (ev.unit.y + ev.target.y) / 2;
+            if (!self.spriteFx("fx.kill", hx, hy, 0.5, ev.last ? 1.2 : 0.7)) self.burst(hx, hy, ev.last ? 0xffe082 : 0xffffff, 0.5, ev.last ? 1.1 : 0.55);
+            if (ev.last) self.shake = Math.max(self.shake, 0.5);
+          }
           break;
         case "duelSkill":
           act(self.unitMeshes[game.cat.uid], "skill", true);
@@ -3316,6 +3422,7 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
     game = new TDSim.Game(DATA, currentMap);
     view.clearUnits();
     view.buildBoard(game);
+    applyDuelOpts();
     setDuelUi(false);
     armed = null; selected = null; drag = null;
     $("waveTotal").textContent = game.totalWaves();
@@ -3624,6 +3731,7 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
       if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " "].indexOf(lk) >= 0) ev.preventDefault();
       if (ev.repeat) return;
       SKILL_IDS.forEach(function (id) { if (DUEL.skills[id].key.toLowerCase() === lk) game.duelSkill(id); });
+      if (lk === DUEL.attack.key.toLowerCase() || lk === "j") game.duelAttack();
       if (k === " ") game.duelSkill("dash");
       if (/^[1-4]$/.test(k)) duelTowerByIndex(+k - 1);
       if (k === "p" || k === "P") togglePause();
@@ -3685,14 +3793,30 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
   var JOY_R = 60;
   var duelTowerKey = "";
 
+  // 자동 공격 설정 (보스전): 브라우저에 기억
+  try { var saved = JSON.parse(localStorage.getItem("td.duelOpts") || "null"); } catch (e) { saved = null; }
+  function applyDuelOpts() {
+    if (!game) return;
+    if (saved) { game.duelOpts.autoHero = !!saved.autoHero; game.duelOpts.autoTowers = !!saved.autoTowers; }
+  }
+  function toggleOpt(key) {
+    game.duelOpts[key] = !game.duelOpts[key];
+    saved = { autoHero: game.duelOpts.autoHero, autoTowers: game.duelOpts.autoTowers };
+    try { localStorage.setItem("td.duelOpts", JSON.stringify(saved)); } catch (e) {}
+    refreshDuelUi();
+  }
+
   function buildDuelUi() {
-    var html = "";
+    var A = DUEL.attack;
+    var html = '<button class="dattack" data-attack="1" title="' + esc(A.desc) + '"><span class="dk">' + esc(A.key) + '·J</span><b>' + esc(A.name) +
+      '</b><span class="dcombo"></span><span class="dcd"></span></button>';
     SKILL_IDS.forEach(function (id) {
       var sk = DUEL.skills[id];
       html += '<button class="dskill" data-skill="' + id + '" title="' + esc(sk.desc) + '"><span class="dk">' + esc(sk.key) + (id === "dash" ? "·Space" : "") +
         '</span><b>' + esc(sk.name) + '</b><span class="dcd"></span></button>';
     });
     $("dSkills").innerHTML = html;
+    $("dOpts").innerHTML = '<button data-opt="autoHero"></button><button data-opt="autoTowers"></button>';
     $("dBossName").textContent = game.duel ? game.duel.boss.def.name : "보스";
     duelTowerKey = "";
     refreshDuelUi();
@@ -3706,7 +3830,20 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
     $("dCatHp").style.width = Math.max(0, c.hp / c.maxHp * 100) + "%";
     $("dTime").textContent = Math.max(0, Math.ceil(d.duration - d.t)) + "초";
     $("dStagger").classList.toggle("hidden", !(d.staggerUntil > d.t));
-    Array.prototype.forEach.call($("dSkills").querySelectorAll("button"), function (btn) {
+    $("duelIntro").classList.toggle("show", d.intro > 0);
+    document.body.classList.toggle("duel-intro", d.intro > 0);
+    if (d.intro > 0) $("diName").textContent = b.def.name;
+    var ast = game.duelAttackState(), ab = $("dSkills").querySelector(".dattack");
+    if (ab) {
+      ab.classList.toggle("cool", !ast.ready);
+      ab.querySelector(".dcombo").textContent = ["1타", "2타", "3타 강타"][ast.next] || "";
+    }
+    Array.prototype.forEach.call($("dOpts").querySelectorAll("button"), function (btn) {
+      var key = btn.getAttribute("data-opt"), on = game.duelOpts[key];
+      btn.textContent = (key === "autoHero" ? "고양이 자동 평타 " : "타워 능력 자동 ") + (on ? "켬" : "끔");
+      btn.classList.toggle("on", on);
+    });
+    Array.prototype.forEach.call($("dSkills").querySelectorAll("button[data-skill]"), function (btn) {
       var st = game.duelSkillState(btn.getAttribute("data-skill"));
       btn.disabled = !st.ready;
       btn.querySelector(".dcd").textContent = st.ready ? "" : st.left.toFixed(1);
@@ -3737,12 +3874,24 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
       if (drag && drag.ghost) view.scene.remove(drag.ghost);
       drag = null;
       buildDuelUi();
-    } else { joy = null; $("joy").classList.add("hidden"); keys = {}; }
+    } else { joy = null; $("joy").classList.add("hidden"); keys = {}; $("duelIntro").classList.remove("show"); document.body.classList.remove("duel-intro"); }
   }
 
   $("dSkills").addEventListener("click", function (ev) {
     var b = ev.target.closest("button");
-    if (b && game && game.duel) { game.duelSkill(b.getAttribute("data-skill")); refreshDuelUi(); }
+    if (!b || !game || !game.duel) return;
+    if (b.getAttribute("data-attack")) return; // pointerdown 에서 처리
+    game.duelSkill(b.getAttribute("data-skill"));
+    refreshDuelUi();
+  });
+  // 평타 버튼은 누르는 즉시 (터치 반응 빠르게)
+  $("dSkills").addEventListener("pointerdown", function (ev) {
+    var b = ev.target.closest("button");
+    if (b && b.getAttribute("data-attack") && game && game.duel) { ev.preventDefault(); game.duelAttack(); refreshDuelUi(); }
+  });
+  $("dOpts").addEventListener("click", function (ev) {
+    var b = ev.target.closest("button");
+    if (b && game && game.duel) toggleOpt(b.getAttribute("data-opt"));
   });
   $("dTowers").addEventListener("click", function (ev) {
     var b = ev.target.closest("button");
@@ -3804,7 +3953,8 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
       else if (ev.type === "unitDeath" && ev.unit.kind === "cat") toast("고양이가 쓰러졌어요");
       else if (ev.type === "waveStart") toast("웨이브 " + ev.wave + (ev.wave === game.totalWaves() ? " · 보스!" : ""));
       else if (ev.type === "waveClear") toast("클리어 +" + ev.gold + "G");
-      else if (ev.type === "duelStart") { setDuelUi(true); toast("보스와 마주쳤어요! 직접 싸워요"); }
+      else if (ev.type === "duelStart") setDuelUi(true);
+      else if (ev.type === "heroAttack" && ev.hit && ev.last) floater(ev.target.x, ev.target.y, 1.4, "강타! " + Math.round(ev.damage), "#ffe082");
       else if (ev.type === "duelEnd") {
         setDuelUi(false);
         var msg = { win: "보스를 물리쳤어요!", timeout: "시간 종료! 보스가 다시 움직여요", catDown: "고양이가 쓰러졌어요" }[ev.reason];
@@ -3859,6 +4009,7 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
 
   view.hudMargins = { top: $("topbar").offsetHeight, bottom: $("roster").offsetHeight };
   game = new TDSim.Game(DATA, currentMap);
+  applyDuelOpts();
   view.buildBoard(game);
   window.__td.game = game;
   updateHud();

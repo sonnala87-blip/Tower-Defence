@@ -106,6 +106,7 @@
     // 영웅 고양이: 성 앞 길에서 시작
     var last = this.pathSamples.filter(function (s) { return s.path === 0; });
     var start = last[Math.max(0, last.length - 8)];
+    this.duelOpts = { autoHero: false, autoTowers: false }; // 보스전 자동 공격 설정 (고양이 평타, 타워 능력)
     this.cat = this.makeUnit("cat", null, start.x, start.y);
     this.cat.homeX = start.x; this.cat.homeY = start.y;
     this.units.push(this.cat);
@@ -767,7 +768,8 @@
     c.engaged = [boss];
     c.moving = false;
     this.duel = {
-      boss: boss, t: 0, duration: cfg.duration, slow: cfg.slow,
+      boss: boss, t: 0, duration: cfg.duration, slow: cfg.slow, intro: cfg.intro || 0, introTotal: cfg.intro || 0,
+      combo: 0, lastAtk: -9, atkReadyAt: 0,
       arena: { x: boss.x, y: boss.y, r: cfg.arenaRadius },
       attacks: [], nextAttack: cfg.firstAttack, attackN: 0, cds: {},
       dir: { x: 0, y: 0 }, moveTo: null, dashUntil: 0, dashX: 0, dashY: 0, invulnUntil: 0,
@@ -802,11 +804,39 @@
     if (this.duel) { this.duel.moveTo = { x: x, y: y }; this.duel.dir = { x: 0, y: 0 }; }
   };
 
+  // 평타: 누를 때마다 1타 → 2타 → 3타(강타) 연속기. 보스 쪽으로 살짝 파고들며 벤다
+  G.duelAttackState = function () {
+    var d = this.duel;
+    if (!d) return null;
+    var a = this.data.duel.attack;
+    return { ready: d.intro <= 0 && d.atkReadyAt <= d.t && !this.cat.dead, next: d.t - d.lastAtk <= a.comboWindow ? (d.combo + 1) % a.combo.length : 0 };
+  };
+  G.duelAttack = function () {
+    var st = this.duelAttackState();
+    if (!st || !st.ready) return false;
+    var d = this.duel, a = this.data.duel.attack, cfg = this.data.duel, c = this.cat, b = d.boss;
+    d.combo = st.next;
+    d.lastAtk = d.t;
+    d.atkReadyAt = d.t + a.cooldown * (d.combo === a.combo.length - 1 ? 1.6 : 1);
+    var dx = b.x - c.x, dy = b.y - c.y, l = Math.hypot(dx, dy) || 1;
+    var step = Math.max(0, Math.min(a.lunge, l - cfg.bossBody));
+    c.x += dx / l * step; c.y += dy / l * step;
+    c.facing = Math.atan2(dx, dy);
+    var hit = dist(c.x, c.y, b.x, b.y) <= a.reach, dmg = 0;
+    if (hit) {
+      dmg = this.damage(b, c.def.damage * cfg.heroDamageMult * a.combo[d.combo], "physical");
+      d.stats.heroDamage += dmg;
+    }
+    this.events.push({ type: "heroAttack", unit: c, target: b, combo: d.combo, last: d.combo === a.combo.length - 1, hit: hit, damage: dmg });
+    this.events.push({ type: "unitAttack", unit: c, target: b });
+    return true;
+  };
+
   G.duelSkillState = function (id) {
     var d = this.duel, sk = this.data.duel.skills[id];
     if (!d || !sk) return null;
     var left = Math.max(0, (d.cds[id] || 0) - d.t);
-    return { id: id, name: sk.name, key: sk.key, cooldown: sk.cooldown, left: left, ready: left <= 0 && !this.cat.dead };
+    return { id: id, name: sk.name, key: sk.key, cooldown: sk.cooldown, left: left, ready: left <= 0 && !this.cat.dead && d.intro <= 0 };
   };
 
   G.duelSkill = function (id) {
@@ -852,7 +882,7 @@
 
   G.duelTowerSkill = function (uid) {
     var d = this.duel, t = this.towerByUid(uid);
-    if (!d || !t) return false;
+    if (!d || !t || d.intro > 0) return false;
     var s = this.towerStats(t);
     if (!s.ability || t.abilityCd > 0 || dist(t.x, t.y, d.boss.x, d.boss.y) > s.range + 0.3) return false;
     if (!this.castAbility(t, s, s.ability, d.boss)) return false;
@@ -863,6 +893,7 @@
 
   G.updateDuel = function (dt) {
     var d = this.duel, cfg = this.data.duel, c = this.cat, b = d.boss, self = this;
+    if (d.intro > 0) { d.intro = Math.max(0, d.intro - dt); c.walking = false; c.facing = Math.atan2(b.x - c.x, b.y - c.y); return; }
     d.t += dt;
     if (b.dead) return this.endDuel("win");
     if (c.dead) return this.endDuel("catDown");
@@ -889,14 +920,9 @@
     c.facing = Math.atan2(b.x - c.x, b.y - c.y);
     c.homeX = c.x; c.homeY = c.y;
 
-    // 자동 공격 (가까우면)
-    d.catCd -= dt;
-    if (d.catCd <= 0 && dist(c.x, c.y, b.x, b.y) <= cfg.heroReach) {
-      d.catCd = c.def.interval;
-      d.stats.heroDamage += this.damage(b, c.def.damage * cfg.heroDamageMult, "physical");
-      this.events.push({ type: "unitAttack", unit: c, target: b });
-    }
-    if (d.catCd < 0) d.catCd = 0;
+    // 자동 공격 설정: 고양이 평타 / 주변 타워 능력
+    if (this.duelOpts.autoHero && d.atkReadyAt <= d.t && dist(c.x, c.y, b.x, b.y) <= cfg.attack.reach + cfg.attack.lunge) this.duelAttack();
+    if (this.duelOpts.autoTowers) this.duelTowers().forEach(function (x) { if (x.ready) self.duelTowerSkill(x.uid); });
 
     // 보스 공격: 예고 원 → 잠시 뒤 피해. 피하면 보스가 비틀거려 받는 피해 증가
     if (d.staggerUntil <= d.t) d.nextAttack -= dt;
@@ -943,7 +969,8 @@
   G.update = function (dt) {
     if (this.result) return;
     // 보스전: 영웅·보스는 실제 시간, 나머지 세계는 느리게
-    if (this.duel) { this.updateDuel(dt); if (this.duel) dt *= this.duel.slow; }
+    // 보스 등장 연출(intro) 동안은 세계가 멈춤
+    if (this.duel) { this.updateDuel(dt); if (this.duel) dt *= this.duel.intro > 0 ? 0 : this.duel.slow; }
     this.time += dt;
     var eco = this.data.economy, self = this, i;
 

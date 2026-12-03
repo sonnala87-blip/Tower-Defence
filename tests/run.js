@@ -36,7 +36,7 @@ console.log("[기본 규칙]");
 })();
 
 console.log("[보스전]");
-function duelGame() {
+function duelGame(keepIntro) {
   var g = new Sim.Game(DATA, "plains");
   g.moveCat(7.5, 4.5);
   run(g, 4);
@@ -44,8 +44,18 @@ function duelGame() {
   var started = false;
   for (var i = 0; i < 60 * 15 && !g.duel; i++) g.update(1 / 60);
   events(g).forEach(function (e) { if (e.type === "duelStart") started = true; });
+  if (!keepIntro) while (g.duel && g.duel.intro > 0) g.update(1 / 60);
+  events(g);
   return { g: g, boss: boss, started: started };
 }
+(function () {
+  var r = duelGame(true), g = r.g, d = g.duel;
+  check("보스 등장 연출 중에는 세계가 멈춤", d.intro > 0 && (function () { var t0 = g.time; g.update(1 / 60); return g.time === t0; })());
+  check("연출 중에는 스킬·평타 불가", !g.duelSkill("spin") && !g.duelAttack());
+  while (g.duel && g.duel.intro > 0) g.update(1 / 60);
+  check("연출이 끝나면 보스전 시작", !!g.duel && d.t === 0);
+  events(g);
+})();
 (function () {
   var r = duelGame(), g = r.g, d = g.duel;
   check("보스가 고양이와 마주치면 보스전 시작", r.started && !!d);
@@ -56,6 +66,18 @@ function duelGame() {
   var hp = r.boss.hp;
   check("회전 베기 사용", g.duelSkill("spin") && r.boss.hp < hp, { d: Sim.dist(g.cat.x, g.cat.y, r.boss.x, r.boss.y) });
   check("쿨타임 중 재사용 불가", !g.duelSkill("spin") && g.duelSkillState("spin").left > 0);
+  // 평타 연속기
+  g.duelDir(0, 0);
+  d.cds = {}; var hits = [];
+  for (var n = 0; n < 3; n++) {
+    while (!g.duelAttackState().ready) g.update(1 / 60);
+    var hb = r.boss.hp; g.duelAttack();
+    events(g).forEach(function (e) { if (e.type === "heroAttack") hits.push({ combo: e.combo, hit: e.hit, dmg: Math.round(hb - r.boss.hp) }); });
+  }
+  check("평타 1타→2타→3타 연속기, 3타가 가장 셈", hits.length === 3 && hits[0].combo === 0 && hits[2].combo === 2 && hits.every(function (h) { return h.hit; }) && hits[2].dmg > hits[0].dmg, hits);
+  check("평타 연타 간격 (바로 다시 못 누름)", !g.duelAttack());
+  for (var w = 0; w < 60; w++) g.update(1 / 60);
+  check("한동안 안 누르면 1타부터 다시", g.duelAttackState().next === 0);
   var x0 = g.cat.x;
   g.duelDir(1, 0); run(g, 0.3); g.duelDir(0, 0);
   check("방향 입력으로 고양이 이동", g.cat.x !== x0);
@@ -93,6 +115,11 @@ function duelGame() {
   var list = g.duelTowers();
   check("보스전 타워 능력 목록", list.length === 1 && list[0].ready && list[0].name === "메테오", list);
   check("타워 능력 직접 발동", g.duelTowerSkill(t.uid) && t.abilityCd > 0 && d.stats.towerSkills === 1);
+  t.abilityCd = 0;
+  g.duelOpts.autoTowers = true;
+  g.update(1 / 60);
+  check("타워 능력 자동 설정: 준비되면 보스에게 자동 발동", t.abilityCd > 0 && d.stats.towerSkills === 2);
+  g.duelOpts.autoTowers = false;
   // 시간 종료
   d.t = d.duration;
   g.update(1 / 60);
@@ -101,6 +128,15 @@ function duelGame() {
   check("보스가 다시 길을 따라감", r.boss.blockedBy !== g.cat);
   g.update(1 / 60);
   check("바로 다시 시작되지 않음 (재시작 대기)", !g.duel);
+})();
+(function () {
+  var r = duelGame(), g = r.g, n = 0;
+  g.duelOpts.autoHero = true;
+  run(g, 2, function () { events(g).forEach(function (e) { if (e.type === "heroAttack") n++; }); });
+  check("고양이 자동 평타 설정", n >= 3, n);
+  var r0 = duelGame(), g0 = r0.g, n0 = 0;
+  run(g0, 2, function () { events(g0).forEach(function (e) { if (e.type === "heroAttack") n0++; }); });
+  check("자동 평타 끄면 누를 때만 공격", n0 === 0, n0);
 })();
 (function () {
   var r = duelGame(), g = r.g;

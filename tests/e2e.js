@@ -78,13 +78,22 @@ var server = http.createServer(function (req, res) {
   await page.waitForFunction(function () { return !!__td.game.duel; }, null, { timeout: 15000 });
   var d0 = await page.evaluate(function () { return { slow: __td.game.duel.slow, skinned: (function () { var s = false; __td.view.enemyMeshes[__td.game.duel.boss.uid].traverse(function (o) { if (o.isSkinnedMesh) s = true; }); return s; })() }; });
   check("보스와 마주치면 보스전 시작", true, d0);
-  await page.evaluate(function () { __td.game.towers.forEach(function (t) { t.abilityCd = 0; }); });
   check("보스 모델이 뼈대(스킨) 모델", d0.skinned);
+  await page.evaluate(function () { __td.game.towers.forEach(function (t) { t.abilityCd = 0; }); });
+  // 보스 등장 연출: 보스 얼굴 클로즈업
+  await page.waitForFunction(function () { var d = __td.game.duel; return d && d.intro < d.introTotal * 0.3; }, null, { timeout: 8000 });
+  var close = await page.evaluate(function () {
+    var v = __td.view, b = __td.game.duel.boss, c = v.camera.position;
+    return { dist: +Math.hypot(c.x - b.x, c.z - b.y).toFixed(2), fov: Math.round(v.camera.fov), intro: document.getElementById("duelIntro").classList.contains("show"), timeFrozen: __td.game.duel.t === 0 };
+  });
+  check("등장 연출: 보스 얼굴 클로즈업 (가까이·좁은 화각)", close.dist < 1.6 && close.fov < 40 && close.intro && close.timeFrozen, close);
+  await page.screenshot({ path: OUT + "/e02a_intro_closeup.png" });
+  await page.waitForFunction(function () { return __td.game.duel && __td.game.duel.intro === 0; }, null, { timeout: 8000 });
   await page.waitForTimeout(1300);
   var cam = await page.evaluate(function () { var v = __td.view; return { blend: v.camBlend, fov: Math.round(v.camera.fov), camY: +v.camera.position.y.toFixed(2) }; });
   check("카메라가 어깨 너머 시점으로 전환", cam.blend === 1 && cam.fov > 50 && cam.camY < 2.5, cam);
-  var ui = await page.evaluate(function () { return { top: !document.getElementById("duelTop").classList.contains("hidden"), roster: getComputedStyle(document.getElementById("roster")).display, skills: document.querySelectorAll(".dskill").length, towers: document.querySelectorAll(".dtower").length }; });
-  check("보스전 화면(체력바·스킬 3개·타워 능력)", ui.top && ui.roster === "none" && ui.skills === 3 && ui.towers >= 1, ui);
+  var ui = await page.evaluate(function () { return { top: !document.getElementById("duelTop").classList.contains("hidden"), roster: getComputedStyle(document.getElementById("roster")).display, skills: document.querySelectorAll(".dskill").length, attack: document.querySelectorAll(".dattack").length, opts: document.querySelectorAll("#dOpts button").length, towers: document.querySelectorAll(".dtower").length }; });
+  check("보스전 화면(체력바·평타·스킬 3개·자동 설정·타워 능력)", ui.top && ui.roster === "none" && ui.skills === 3 && ui.attack === 1 && ui.opts === 2 && ui.towers >= 1, ui);
   await page.screenshot({ path: OUT + "/e02_duel.png" });
 
   // 키보드 이동 (카메라 기준 오른쪽 = 보스 주위를 돎)
@@ -100,6 +109,24 @@ var server = http.createServer(function (req, res) {
   check("Q 회전 베기로 보스 피해", after.hp < hpBefore && after.spin === false, { before: Math.round(hpBefore), after: Math.round(after.hp) });
   check("1 키로 주변 타워 능력 발동", after.towerSkills === 1, after);
   await page.screenshot({ path: OUT + "/e03_duel_skill.png" });
+
+  // 평타: F 키 연타
+  var hb = await page.evaluate(function () { return __td.game.duel.boss.hp; });
+  var combos = [];
+  for (var n = 0; n < 3; n++) {
+    await page.waitForFunction(function () { return __td.game.duelAttackState().ready; });
+    await page.keyboard.press("f");
+    combos.push(await page.evaluate(function () { return __td.game.duel.combo; }));
+  }
+  var ha = await page.evaluate(function () { return __td.game.duel.boss.hp; });
+  check("F 평타 연타 → 1·2·3타 연속기", combos.join() === "0,1,2" && ha < hb, { combos: combos, dmg: Math.round(hb - ha) });
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: OUT + "/e03b_combo.png" });
+  // 자동 설정 버튼
+  await page.click('#dOpts [data-opt="autoHero"]');
+  var opt = await page.evaluate(function () { return { on: __td.game.duelOpts.autoHero, saved: localStorage.getItem("td.duelOpts") }; });
+  check("고양이 자동 평타 켜기 (설정 기억)", opt.on && /"autoHero":true/.test(opt.saved), opt);
+  await page.click('#dOpts [data-opt="autoHero"]');
 
   // 조이스틱 (마우스 끌기)
   var q0 = await page.evaluate(function () { return { x: __td.game.cat.x, y: __td.game.cat.y }; });
@@ -122,7 +149,8 @@ var server = http.createServer(function (req, res) {
   var mp = await open({ width: 844, height: 390 }, { hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   await mp.click("#ovMaps button >> nth=0");
   await mp.evaluate(function () { __td.game.debugSpawnBoss(); });
-  await mp.waitForFunction(function () { return !!__td.game.duel && __td.view.camBlend === 1; }, null, { timeout: 15000 });
+  await mp.waitForFunction(function () { return !!__td.game.duel && __td.game.duel.intro === 0 && __td.view.camBlend === 1; }, null, { timeout: 20000 });
+  await mp.waitForTimeout(800);
   var fits = await mp.evaluate(function () {
     var bad = [];
     document.querySelectorAll("#duelBar button, #duelTop").forEach(function (el) {

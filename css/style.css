@@ -200,3 +200,35 @@ button.dskill:disabled, button.dtower:disabled { opacity: 0.55; }
   button.dskill { width: 64px; height: 64px; font-size: 11px; }
   #dTowers { max-width: 40%; }
 }
+
+/* 보스전: 평타·자동 설정·등장 연출 */
+.dright { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+#dOpts { display: flex; gap: 6px; }
+#dOpts button { pointer-events: auto; min-height: 32px; font-size: 11px; padding: 0 10px; background: rgba(26, 35, 80, 0.85); border: 1px solid rgba(212, 175, 55, 0.6); }
+#dOpts button.on { background: #2e7d32; border-color: #a5d6a7; }
+#dSkills { align-items: flex-end; }
+button.dattack {
+  width: 96px; height: 96px; border-radius: 50%; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 40% 35%, #ffb74d, #e8833a 70%); border: 3px solid #d4af37; color: #fff; font-size: 15px;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); touch-action: manipulation; pointer-events: auto;
+}
+button.dattack.cool { filter: brightness(0.8); transform: scale(0.95); }
+.dcombo { font-size: 10px; opacity: 0.9; }
+#duelIntro {
+  position: fixed; inset: 0; z-index: 8; pointer-events: none; opacity: 0; transition: opacity 0.4s;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 11vh;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 40%, rgba(60, 0, 0, 0.55) 80%, rgba(20, 0, 0, 0.85) 100%);
+}
+#duelIntro.show { opacity: 1; }
+#duelIntro::before, #duelIntro::after { content: ""; position: absolute; left: 0; right: 0; height: 9vh; background: #000; transition: transform 0.5s; }
+#duelIntro::before { top: 0; transform: translateY(-100%); }
+#duelIntro::after { bottom: 0; transform: translateY(100%); }
+#duelIntro.show::before, #duelIntro.show::after { transform: none; }
+.di-sub { font-size: 14px; letter-spacing: 6px; color: #ff8a80; font-weight: 800; }
+.di-name { font-size: 40px; font-weight: 900; color: #fff; text-shadow: 0 0 14px #ff1744, 0 3px 0 #000; }
+body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
+@media (max-height: 460px) {
+  button.dattack { width: 74px; height: 74px; font-size: 13px; }
+  .di-name { font-size: 30px; }
+  #dOpts button { min-height: 28px; }
+}

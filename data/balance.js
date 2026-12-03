@@ -140,16 +140,18 @@
     },
 
     // 보스전: 보스가 영웅 고양이와 마주치면 영웅 시점으로 바뀌고 직접 조작
-    // slow = 나머지 세계의 시간 배율, duration = 보스전 길이(초), heroDamageMult = 보스전 중 고양이 공격 배율
+    // slow = 나머지 세계의 시간 배율, duration = 보스전 길이(초), heroDamageMult = 보스전 중 고양이 평타 배율, intro = 보스 등장 연출 시간(초, 이 동안 세계 정지)
     "duel": {
-      "triggerRange": 1.3, "duration": 30, "slow": 0.35, "arenaRadius": 3.2, "bossBody": 0.55,
-      "heroSpeedMult": 1.1, "heroDamageMult": 3, "heroReach": 0.95,
+      "triggerRange": 1.3, "intro": 2.8, "duration": 30, "slow": 0.35, "arenaRadius": 3.2, "bossBody": 0.55,
+      "heroSpeedMult": 1.1, "heroDamageMult": 2,
       "firstAttack": 2.2, "staggerTime": 2.5, "staggerBonus": 0.5, "staggerRange": 2.4, "retriggerDelay": 12,
       "pattern": [
         { "id": "slam", "name": "내려찍기", "target": "hero", "radius": 0.9, "warn": 1.1, "damage": 90, "interval": 2.4 },
         { "id": "slam", "name": "내려찍기", "target": "hero", "radius": 0.9, "warn": 0.9, "damage": 90, "interval": 2.6 },
         { "id": "wave", "name": "충격파",   "target": "self", "radius": 1.9, "warn": 1.4, "damage": 70, "interval": 3.2 }
       ],
+      "attack": { "name": "평타", "key": "F", "cooldown": 0.32, "comboWindow": 0.75, "combo": [1, 1, 1.8], "reach": 1.1, "lunge": 0.4,
+        "desc": "누를 때마다 1타·2타·3타(강타) 연속 베기" },
       "skills": {
         "spin": { "name": "회전 베기",   "key": "Q", "cooldown": 5,   "radius": 1.3, "damage": 150, "desc": "주변 적 모두에게 150 피해" },
         "dash": { "name": "구르기",      "key": "E", "cooldown": 2.5, "distance": 2.2, "time": 0.25, "invuln": 0.4, "desc": "이동 방향으로 굴러 공격을 피함 (잠깐 무적)" },
