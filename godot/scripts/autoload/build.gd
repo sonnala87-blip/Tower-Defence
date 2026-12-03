@@ -28,7 +28,8 @@ func dev_tools_script() -> Script:
 
 ## 터치 화면 기기인지 (모바일 UI 크기와 안내 문구에 사용)
 func is_touch() -> bool:
-	return DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
+	# --touch: PC에서 모바일 화면을 흉내 낼 때 (화면 캡처 도구가 사용)
+	return DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch")
 
 
 func save_path(file: String) -> String:
