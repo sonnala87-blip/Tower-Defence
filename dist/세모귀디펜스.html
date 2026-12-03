@@ -669,16 +669,16 @@ body.duel-intro #duelTop, body.duel-intro #duelBar { opacity: 0; }
           "desc": "주변 타워들의 ★ 기술을 즉시 다시 쓸 수 있게 충전" } }
     },
 
-    // 아군 유닛 (적이 공격할 수 있는 대상). cap = 동시에 막는 적 수 (모든 유닛 1:1)
+    // 아군 유닛 (적이 공격할 수 있는 대상). cap = 동시에 막는 적 수 (1:1, 성기사·영웅 고양이만 2명)
     "units": {
       "soldier1":  { "name": "병사",   "hp": 60,  "armor": 2, "damage": 6,  "interval": 1.0, "range": 0.45, "cap": 1, "speed": 2.0, "color": "#90a4ae" },
       "soldier2":  { "name": "병사",   "hp": 90,  "armor": 3, "damage": 9,  "interval": 1.0, "range": 0.45, "cap": 1, "speed": 2.0, "color": "#78909c" },
       "soldier3":  { "name": "정예병", "hp": 130, "armor": 4, "damage": 12, "interval": 1.0, "range": 0.45, "cap": 1, "speed": 2.0, "color": "#546e7a" },
       "archer":    { "name": "궁수", "hp": 80,  "armor": 1, "damage": 22, "interval": 1.0, "range": 2.5,  "cap": 1, "speed": 2.0, "air": true, "color": "#43a047" },
       "berserker": { "name": "광전사", "hp": 160, "armor": 4, "damage": 26, "interval": 0.6, "range": 0.5,  "cap": 1, "speed": 2.2, "splash": 0.8, "color": "#e53935" },
-      "paladin":   { "name": "성기사", "hp": 300, "armor": 9, "damage": 10, "interval": 1.0, "range": 0.45, "cap": 1, "speed": 1.8,
+      "paladin":   { "name": "성기사", "hp": 300, "armor": 9, "damage": 10, "interval": 1.0, "range": 0.45, "cap": 2, "speed": 1.8,
         "selfHeal": { "threshold": 0.5, "pct": 0.35, "cooldown": 7 }, "color": "#fdd835" },
-      "cat":       { "name": "영웅 고양이 레온", "hp": 320, "armor": 4, "damage": 20, "interval": 0.8, "range": 0.5, "cap": 1, "speed": 2.6,
+      "cat":       { "name": "영웅 고양이 레온", "hp": 320, "armor": 4, "damage": 20, "interval": 0.8, "range": 0.5, "cap": 2, "speed": 2.6,
         "regen": 8, "respawn": 12, "guard": 1.2, "color": "#ffb74d" }
     },
 
