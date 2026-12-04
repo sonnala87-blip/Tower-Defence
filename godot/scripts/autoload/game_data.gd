@@ -7,8 +7,17 @@ const PATH := "res://data/balance.json"
 var data: Dictionary = {}
 
 
+const DEV_OVERRIDE := "user://dev/balance.json"
+
+
 func _ready() -> void:
 	data = load_json(PATH)
+	# 내보낸 개발자 판: 수치 편집기로 저장한 값이 있으면 그것을 쓴다 (편집기에서 열면 res:// 파일에 바로 저장되므로 해당 없음)
+	var build := get_node_or_null("/root/Build")
+	if build != null and build.is_dev and not OS.has_feature("editor") and FileAccess.file_exists(DEV_OVERRIDE):
+		var o := load_json(DEV_OVERRIDE)
+		if not o.is_empty():
+			data = o
 
 
 static func load_json(path: String) -> Dictionary:
