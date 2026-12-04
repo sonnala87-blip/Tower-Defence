@@ -1,5 +1,5 @@
 extends SceneTree
-## 밸런스 자동 시뮬레이션: godot --headless --path godot -s res://tools/simulate.gd [-- -v]
+## 밸런스 자동 시뮬레이션: godot --headless --path godot -s res://tools/simulate.gd [-- -v] [-- --cards]
 ## 단순한 봇이 정해진 건설 순서(빌드 오더)를 골드가 모이는 대로 실행한다. (HTML 판 tools/simulate.js 와 같은 봇)
 ## 고양이는 움직이지 않으므로, 사람이 고양이와 특수 기술을 잘 쓰면 이보다 쉬워야 정상이다.
 
@@ -33,6 +33,12 @@ func _init() -> void:
 		for name in ORDERS:
 			var g := run_bot(m.id, ORDERS[name], verbose)
 			print(summary(g, m.name, name))
+	if "--cards" in OS.get_cmdline_user_args():
+		print("--- 전장 카드 켬 (봇은 첫 번째 카드를 고름) ---")
+		for m in DATA.maps:
+			for name in ORDERS:
+				var g2 := run_bot(m.id, ORDERS[name], false, true)
+				print(summary(g2, m.name, name) + " | 카드 " + ",".join(g2.cards))
 	quit()
 
 
@@ -70,8 +76,10 @@ static func best_tile(g: TDGame, type: String) -> Vector2i:
 	return best
 
 
-func run_bot(map_id: String, order: Array, verbose: bool = false) -> TDGame:
+func run_bot(map_id: String, order: Array, verbose: bool = false, cards := false) -> TDGame:
 	var g := TDGame.new(DATA, map_id)
+	if cards:
+		g.setup_run({"cards_on": true, "seed": 1})
 	var built := []
 	var step := [0]
 	var guard := 0
@@ -121,6 +129,8 @@ func run_bot(map_id: String, order: Array, verbose: bool = false) -> TDGame:
 	while g.result == null and guard < 400000:
 		guard += 1
 		act.call()
+		if not g.card_offer.is_empty():
+			g.pick_card(g.card_offer[0].id)
 		if g.phase == "prep":
 			g.start_wave()
 		g.update(dt)

@@ -215,6 +215,12 @@ var cat: Unit
 var duel: Duel = null
 var duel_opts := {"auto_hero": false, "auto_towers": false}
 var rng := RandomNumberGenerator.new()
+# 전장 카드 (판 안 보상): 5·10웨이브를 막으면 3장 중 1장
+var cards_on := false
+var cards: Array = []          # 고른 카드 id
+var card_offer: Array = []     # 지금 고를 수 있는 카드 (Dictionary)
+var card_rng := RandomNumberGenerator.new()
+var wave_limit := 0            # 0 = 맵의 웨이브 전부 (정찰대 습격은 5)
 
 
 func _init(p_data: Dictionary, map_id: String = "") -> void:
@@ -291,7 +297,83 @@ func emit(ev: Dictionary) -> void:
 
 
 func total_waves() -> int:
+	if wave_limit > 0:
+		return mini(wave_limit, data.waves.size())
 	return data.waves.size()
+
+
+## 원정 칸 설정: { cards_on, cards, wave_limit, gold, lives, seed }
+func setup_run(opts: Dictionary) -> void:
+	cards_on = bool(opts.get("cards_on", false))
+	cards = (opts.get("cards", []) as Array).duplicate()
+	wave_limit = int(opts.get("wave_limit", 0))
+	gold += int(opts.get("gold", 0))
+	lives += int(opts.get("lives", 0))
+	card_rng.seed = int(opts.get("seed", 1))
+
+
+# ---------------- 전장 카드 ----------------
+func card_def(id: String) -> Dictionary:
+	for c in data.get("cards", {}).get("list", []):
+		if c.id == id:
+			return c
+	return {}
+
+
+func has_card(id: String) -> bool:
+	return cards.has(id)
+
+
+## 지어 둔 타워에 맞는 카드가 더 자주 나온다 (맞으면 3, 공용 2, 안 맞으면 1)
+func offer_cards() -> Array:
+	var built := {"cat": true}
+	for t in towers:
+		built[t.type] = true
+	var pool := []
+	for c in data.cards.list:
+		if not c.get("once", false) and cards.has(c.id):
+			continue
+		var w := 2.0 if c.tag == "" else (3.0 if built.has(c.tag) else 1.0)
+		pool.append({"card": c, "w": w})
+	var out := []
+	while out.size() < 3 and pool.size() > 0:
+		var total := 0.0
+		for it in pool:
+			total += it.w
+		var r := card_rng.randf() * total
+		var idx := pool.size() - 1
+		for i in pool.size():
+			r -= pool[i].w
+			if r <= 0:
+				idx = i
+				break
+		out.append(pool[idx].card)
+		pool.remove_at(idx)
+	card_offer = out
+	emit({"type": "cardOffer", "cards": out, "wave": wave_index})
+	return out
+
+
+func pick_card(id: String) -> bool:
+	var c := {}
+	for o in card_offer:
+		if o.id == id:
+			c = o
+	if c.is_empty():
+		return false
+	card_offer = []
+	if c.get("once", false):
+		if c.id == "gold150":
+			gold += 150
+		elif c.id == "lives3":
+			lives += 3
+	else:
+		cards.append(c.id)
+		for t in towers:
+			if t.type == "trap":
+				t.trap_key = ""  # 덫 수가 바뀌면 다시 깔기
+	emit({"type": "cardPick", "card": c})
+	return true
 
 
 func is_path(tx: int, ty: int) -> bool:
@@ -387,6 +469,10 @@ func tower_stats(t: Tower) -> Dictionary:
 		s.damage = num(s, "damage") * (1.0 + a.dmg + a.star)
 	if s.has("range") and a.range > 0:
 		s.range = snappedf(num(s, "range") * (1.0 + a.range), 0.01)
+	if t.type == "arrow" and has_card("arrow_rate") and s.has("interval"):
+		s.interval = snappedf(num(s, "interval") / (1.0 + num(card_def("arrow_rate"), "rate")), 0.001)
+	if t.type == "magic" and has_card("magic_dmg") and s.has("damage"):
+		s.damage = num(s, "damage") * (1.0 + num(card_def("magic_dmg"), "dmg"))
 	if s.has("ability") and t.type == "magic" and a.magic_cdr > 0:
 		var ab: Dictionary = s.ability.duplicate()
 		ab.cooldown = roundf(num(ab, "cooldown") * (1.0 - a.magic_cdr))
@@ -548,6 +634,9 @@ func set_rally(id: int, x: float, y: float) -> bool:
 				e.blocked_by = null
 		u.engaged = []
 		u.moving = true  # 새 집결지에 먼저 도착
+		if has_card("rally_guard"):
+			u.shield = 99999.0
+			u.shield_until = time + num(card_def("rally_guard"), "duration")
 	emit({"type": "rally", "tower": t, "x": x, "y": y})
 	return true
 
@@ -615,7 +704,7 @@ func early_bonus() -> int:
 
 
 func start_wave() -> bool:
-	if phase != "prep" or result != null or wave_index >= total_waves():
+	if phase != "prep" or result != null or wave_index >= total_waves() or not card_offer.is_empty():
 		return false
 	var bonus := early_bonus()
 	if bonus > 0:
@@ -883,6 +972,8 @@ func lay_traps(t: Tower, s: Dictionary) -> void:
 	cand.sort_custom(func(a, b): return a.path < b.path if a.path != b.path else a.d < b.d)
 	var picked := []
 	var n := int(num(s, "traps"))
+	if has_card("trap_plus"):
+		n += int(num(card_def("trap_plus"), "traps"))
 	var gap := 0.8
 	# 길을 따라 고르게: 후보 목록을 n 등분해서 각 구간 가운데부터 고름
 	for k in range(n):
@@ -1080,6 +1171,19 @@ func impact(p: Projectile) -> void:
 	if p.splash > 0:
 		area_damage(p.x, p.y, p.splash, p.dmg, p.dmg_type, p.splash_hits_air, fx)
 		emit({"type": "explode", "x": p.x, "y": p.y, "r": p.splash, "color": Color("a1887f") if p.kind == "boulder" else Color("ffab40")})
+		var src := tower_by_uid(p.tower_uid)
+		if src != null and src.type == "cannon" and has_card("cannon_fire"):
+			var cf := card_def("cannon_fire")
+			var fz := Zone.new()
+			fz.uid = next_uid()
+			fz.kind = "fire"
+			fz.x = p.x
+			fz.y = p.y
+			fz.r = p.splash * 0.8
+			fz.dps = num(cf, "dps")
+			fz.until = time + num(cf, "duration")
+			zones.append(fz)
+			emit({"type": "zone", "kind": "fire", "x": p.x, "y": p.y, "r": fz.r, "dur": num(cf, "duration")})
 	elif not p.target.dead:
 		apply_hit(p.target, p.dmg, p.dmg_type, fx)
 		emit({"type": "hit", "projectile": p})
@@ -1596,9 +1700,10 @@ func duel_skill_state(id: String) -> Dictionary:
 
 ## 전투의 함성: 공격 +30%
 func hero_atk_mult() -> float:
+	var m := 1.0 + (num(card_def("hero_atk"), "atk") if has_card("hero_atk") else 0.0)
 	if duel != null and duel.atk_up_until > duel.t:
-		return 1.0 + num(data.duel.skills.roar, "attackUp")
-	return 1.0
+		return m + num(data.duel.skills.roar, "attackUp")
+	return m
 
 
 ## 돌진(돌진 베기·방패 돌진) 방향: 이동 입력 → 탭 지점 → 보스 쪽
@@ -1929,7 +2034,7 @@ func update(dt: float) -> void:
 	time += dt
 	var eco: Dictionary = data.economy
 
-	if phase == "prep" and prep_timer != null:
+	if phase == "prep" and prep_timer != null and card_offer.is_empty():
 		prep_timer -= dt
 		if prep_timer <= 0:
 			prep_timer = 0.0
@@ -2060,6 +2165,8 @@ func update(dt: float) -> void:
 		else:
 			phase = "prep"
 			prep_timer = num(eco, "prepTime")
+			if cards_on and (data.cards.waves as Array).has(float(wave_index)):
+				offer_cards()
 
 
 func finish_log() -> void:

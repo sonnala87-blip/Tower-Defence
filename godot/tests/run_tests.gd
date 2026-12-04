@@ -28,6 +28,8 @@ func _init() -> void:
 	duel_auto_hero()
 	duel_finish()
 	duel_random()
+	battle_cards()
+	expedition()
 	assets()
 	build_split()
 	print("테스트: %d 통과, %d 실패" % [pass_n, fail_n])
@@ -703,6 +705,164 @@ func assets() -> void:
 	check("목록에 적힌 파일이 모두 있음 (%d개)" % files.size(), absent.is_empty(), absent)
 	var big := files.filter(func(f): return f.ends_with(".glb") and FileAccess.file_exists(base + f) and FileAccess.get_file_as_bytes(base + f).size() > 3 * 1024 * 1024)
 	check("GLB 하나당 3MB 이하 (모바일 용량)", big.is_empty(), big)
+
+
+## 웨이브 n 을 막은 상태로 만든다 (적 없음 → 다음 update 에서 웨이브 클리어)
+func clear_wave(g: TDGame, n: int) -> void:
+	g.wave_index = n
+	g.phase = "wave"
+	g.spawn_queue = []
+	g.enemies = []
+	g.update(1.0 / 60.0)
+
+
+func battle_cards() -> void:
+	print("전장 카드")
+	var g := game()
+	clear_wave(g, 5)
+	check("카드를 켜지 않으면 5웨이브 뒤 카드 없음 (기존 규칙 그대로)", g.card_offer.is_empty())
+	g = game()
+	g.setup_run({"cards_on": true, "seed": 3})
+	clear_wave(g, 4)
+	check("4웨이브 뒤에는 카드 없음", g.card_offer.is_empty())
+	clear_wave(g, 5)
+	check("5웨이브를 막으면 카드 3장", g.card_offer.size() == 3, g.card_offer.size())
+	var ids := g.card_offer.map(func(c): return c.id)
+	check("3장이 서로 다름", ids[0] != ids[1] and ids[1] != ids[2] and ids[0] != ids[2], ids)
+	var t0: float = g.prep_timer
+	run(g, 3.0)
+	check("카드를 고르는 동안 준비 시간이 멈춤", near(g.prep_timer, t0), [g.prep_timer, t0])
+	check("카드를 고르기 전에는 웨이브 시작 안 됨", not g.start_wave())
+	check("없는 카드는 못 고름", not g.pick_card("nope"))
+	var gold0 := g.gold
+	g.card_offer = [g.card_def("gold150"), g.card_def("arrow_rate"), g.card_def("trap_plus")]
+	check("골드 카드: 즉시 +150", g.pick_card("gold150") and g.gold == gold0 + 150, g.gold - gold0)
+	check("한 번 쓰는 카드는 목록에 남지 않음", not g.has_card("gold150"))
+	check("고르면 웨이브 시작 가능", g.start_wave())
+	clear_wave(g, 10)
+	check("10웨이브를 막으면 다시 카드", g.card_offer.size() == 3)
+	g.card_offer = []
+	clear_wave(g, 15)
+	check("마지막 웨이브 뒤에는 카드 대신 결과", g.card_offer.is_empty() and g.result != null)
+
+	# 효과
+	g = game()
+	g.gold = 9999
+	var tw := g.build("arrow", 2, 2) if g.can_build_at(2, 2) else null
+	if tw == null:
+		for x in g.cols:
+			for y in g.rows:
+				if tw == null and g.can_build_at(x, y):
+					tw = g.build("arrow", x, y)
+	var i0: float = TDGame.num(g.tower_stats(tw), "interval")
+	g.cards = ["arrow_rate"]
+	var i1: float = TDGame.num(g.tower_stats(tw), "interval")
+	check("바람 깃 화살: 공격 간격 1/1.15", near(i1, snappedf(i0 / 1.15, 0.001), 0.002), [i0, i1])
+	g.cards = ["hero_atk"]
+	check("레온의 각오: 보스전 영웅 공격력 +20%", near(g.hero_atk_mult(), 1.2), g.hero_atk_mult())
+
+	var tt := trap_tower("")
+	var tg: TDGame = tt[0]
+	var trap: TDGame.Tower = tt[1]
+	var n0: int = trap.traps.size()
+	tg.card_offer = [tg.card_def("trap_plus")]
+	tg.pick_card("trap_plus")
+	tg.update(1.0 / 60.0)
+	check("덫 꾸러미: 덫 수 +1", trap.traps.size() == n0 + 1, [n0, trap.traps.size()])
+
+	var bg := game()
+	bg.gold += 99999
+	var bk := bg.build("barracks", 4, 3)
+	bg.cards = ["rally_guard"]
+	var ok_rally := bg.set_rally(bk.uid, bk.rally.x, bk.rally.y)
+	var sold: TDGame.Unit = bk.units[0]
+	var dealt := bg.hurt_unit(sold, 50.0)
+	check("질서 있는 후퇴: 집결지를 옮기면 병사가 피해를 받지 않음", ok_rally and dealt <= 0.0, [ok_rally, dealt])
+	bg.time += 1.5
+	check("1초 뒤에는 다시 피해를 받음", bg.hurt_unit(sold, 10.0) > 0.0)
+
+	# 지어 둔 타워에 맞는 카드가 더 자주 (같은 씨앗 200번 중 화살 카드 등장 비율)
+	var hit_built := 0
+	var hit_none := 0
+	for k in 200:
+		var a := game()
+		a.setup_run({"cards_on": true, "seed": k + 1})
+		a.gold = 9999
+		a.towers.append(tw)  # 화살 타워가 있는 판
+		a.offer_cards()
+		if a.card_offer.any(func(c): return c.id == "arrow_rate"):
+			hit_built += 1
+		var b := game()
+		b.setup_run({"cards_on": true, "seed": k + 1})
+		b.offer_cards()
+		if b.card_offer.any(func(c): return c.id == "arrow_rate"):
+			hit_none += 1
+	check("지은 타워의 카드가 더 자주 나옴", hit_built > hit_none, [hit_built, hit_none])
+
+
+func expedition() -> void:
+	print("미니 원정 지도")
+	var ex := Expedition.new(DATA, 7)
+	check("칸 5개", ex.nodes.size() == 5)
+	check("첫 칸은 전투", ex.is_battle(ex.current))
+	check("처음에는 첫 칸과 갈림길만 보임 (안개)", ex.revealed.size() == 3 and not ex.revealed.has("n4"), ex.revealed.keys())
+	check("첫 칸을 깨기 전에는 다음 칸으로 못 감", not ex.enter("n2"))
+	var lines := ex.progress_lines()
+	check("남은 진행이 3줄 이상", lines.size() >= 3, lines)
+	check("보스 성채까지 4칸 (지금 칸 포함)", ex.steps_to_boss() == 4, ex.steps_to_boss())
+
+	var g := TDGame.new(DATA, ex.node(ex.current).map)
+	g.setup_run(ex.battle_opts())
+	g.cards = ["magic_dmg"]
+	g.result = {"win": false, "stars": 0}
+	var r := ex.finish_battle(g)
+	check("지면 같은 칸 다시 (다음 칸 못 감)", not r.win and not ex.enter("n2"))
+	g.result = {"win": true, "stars": 3}
+	r = ex.finish_battle(g)
+	check("이기면 별 3개 = 별 조각 3개", r.shards == 3 and ex.shards == 3, ex.shards)
+	check("전장 카드가 원정 안에서 이어짐", ex.cards.has("magic_dmg"))
+	check("깬 뒤 갈 수 있는 칸 2개 (갈림길)", ex.choices().size() == 2, ex.choices())
+	check("남은 진행: 다음 칸 이름이 보임", ex.progress_lines().any(func(l): return l.contains("보물 상자")), ex.progress_lines())
+
+	check("정찰대 습격 칸으로", ex.enter("n3"))
+	check("갈림길의 다른 칸은 못 감", not ex.enter("n2"))
+	var o := ex.battle_opts()
+	check("정찰대 습격은 5웨이브", int(o.wave_limit) == 5, o)
+	check("이어진 카드가 전투 설정에 들어감", (o.cards as Array).has("magic_dmg"), o.cards)
+	var g2 := TDGame.new(DATA, ex.node(ex.current).map)
+	g2.setup_run(o)
+	check("전투에 웨이브 수 반영", g2.total_waves() == 5)
+	g2.result = {"win": true, "stars": 2}
+	ex.finish_battle(g2)
+	check("정찰대 습격은 별 조각 2배", ex.shards == 3 + 4, ex.shards)
+
+	check("떠돌이 상인 칸으로", ex.enter("n4"))
+	check("상인: 시작 골드 +50 사기", ex.buy("gold50") and ex.shards == 5)
+	check("상인: 시작 생명 +3 사기", ex.buy("lives3") and ex.shards == 3)
+	check("상인 칸은 떠나기 전엔 다음으로 못 감", not ex.enter("n5"))
+	check("상인 떠나기", ex.leave_merchant() and ex.enter("n5"))
+	var o5 := ex.battle_opts()
+	check("산 물건이 다음 전투에 반영", int(o5.gold) == 50 and int(o5.lives) == 3, o5)
+	var g5 := TDGame.new(DATA, "canyon")
+	var base_gold := g5.gold
+	g5.setup_run(o5)
+	check("시작 골드·생명 적용", g5.gold == base_gold + 50 and g5.lives == 23, [g5.gold, g5.lives])
+	g5.result = {"win": true, "stars": 1}
+	ex.finish_battle(g5)
+	check("보스 성채를 깨면 원정 완료", ex.finished and ex.won)
+	check("완료 뒤 남은 진행도 3줄 이상", ex.progress_lines().size() >= 3, ex.progress_lines())
+
+	var ex2 := Expedition.new(DATA, 1)
+	var gg := TDGame.new(DATA, "plains")
+	gg.result = {"win": true, "stars": 3}
+	ex2.finish_battle(gg)
+	ex2.enter("n2")
+	check("보물 상자: 유물 고르기", ex2.pick_chest("relic_bell") and ex2.relics.has("relic_bell"))
+	check("상자는 한 번만", not ex2.pick_chest("shards"))
+	ex2.enter("n4")
+	ex2.leave_merchant()
+	ex2.enter("n5")
+	check("유물: 시작 골드 +60", int(ex2.battle_opts().gold) == 60, ex2.battle_opts())
 
 
 func build_split() -> void:

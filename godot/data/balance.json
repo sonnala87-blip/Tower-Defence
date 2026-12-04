@@ -1577,5 +1577,156 @@
     ]
    ]
   }
- ]
+ ],
+ "cards": {
+  "waves": [
+   5,
+   10
+  ],
+  "list": [
+   {
+    "id": "gold150",
+    "name": "왕국의 보급",
+    "desc": "골드 즉시 +150",
+    "tag": "",
+    "once": true
+   },
+   {
+    "id": "lives3",
+    "name": "성벽 보수",
+    "desc": "생명 +3",
+    "tag": "",
+    "once": true
+   },
+   {
+    "id": "arrow_rate",
+    "name": "바람 깃 화살",
+    "desc": "화살 타워 공격 속도 +15%",
+    "tag": "arrow",
+    "rate": 0.15
+   },
+   {
+    "id": "cannon_fire",
+    "name": "불타는 포탄",
+    "desc": "포탄이 터진 자리에 2초간 불 (초당 피해 14)",
+    "tag": "cannon",
+    "dps": 14,
+    "duration": 2
+   },
+   {
+    "id": "rally_guard",
+    "name": "질서 있는 후퇴",
+    "desc": "집결지를 옮기면 병사가 1초간 무적",
+    "tag": "barracks",
+    "duration": 1
+   },
+   {
+    "id": "trap_plus",
+    "name": "덫 꾸러미",
+    "desc": "함정 타워 덫 수 +1",
+    "tag": "trap",
+    "traps": 1
+   },
+   {
+    "id": "magic_dmg",
+    "name": "별빛 증폭",
+    "desc": "마법 타워 피해 +15%",
+    "tag": "magic",
+    "dmg": 0.15
+   },
+   {
+    "id": "hero_atk",
+    "name": "레온의 각오",
+    "desc": "보스전 영웅 공격력 +20%",
+    "tag": "cat",
+    "atk": 0.2
+   }
+  ]
+ },
+ "expedition": {
+  "name": "펠리시아 외곽 원정",
+  "nodes": [
+   {
+    "id": "n1",
+    "kind": "battle",
+    "name": "평원 전투",
+    "map": "plains",
+    "x": 0.12,
+    "y": 0.55,
+    "next": [
+     "n2",
+     "n3"
+    ]
+   },
+   {
+    "id": "n2",
+    "kind": "chest",
+    "name": "보물 상자",
+    "x": 0.34,
+    "y": 0.28,
+    "next": [
+     "n4"
+    ]
+   },
+   {
+    "id": "n3",
+    "kind": "raid",
+    "name": "정찰대 습격",
+    "map": "canyon",
+    "waves": 5,
+    "x": 0.36,
+    "y": 0.78,
+    "next": [
+     "n4"
+    ]
+   },
+   {
+    "id": "n4",
+    "kind": "merchant",
+    "name": "떠돌이 상인",
+    "x": 0.62,
+    "y": 0.52,
+    "next": [
+     "n5"
+    ]
+   },
+   {
+    "id": "n5",
+    "kind": "boss",
+    "name": "보스 성채",
+    "map": "canyon",
+    "x": 0.88,
+    "y": 0.5,
+    "next": []
+   }
+  ],
+  "raidShardMult": 2,
+  "chest": [
+   {
+    "id": "shards",
+    "name": "별 조각 3개",
+    "shards": 3
+   },
+   {
+    "id": "relic_bell",
+    "name": "유물: 고양이 방울",
+    "desc": "이번 원정 동안 시작 골드 +60",
+    "startGold": 60
+   }
+  ],
+  "merchant": [
+   {
+    "id": "gold50",
+    "name": "시작 골드 +50",
+    "cost": 2,
+    "startGold": 50
+   },
+   {
+    "id": "lives3",
+    "name": "시작 생명 +3",
+    "cost": 2,
+    "lives": 3
+   }
+  ]
+ }
 }

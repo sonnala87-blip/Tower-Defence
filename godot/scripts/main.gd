@@ -30,6 +30,12 @@ var rally_tip_shown := false
 var panel_key := ""
 var saved_opts := {}
 var dev_tools: Node
+var exped: Expedition = null    # 미니 원정 중이면 원정 상태
+var exp_node := ""              # 지금 싸우는 원정 칸
+var exp_ui: ExpeditionUI
+var card_pick: CardPick
+var ov_lines: Label
+var ov_next: Button
 
 # UI
 var ui: CanvasLayer
@@ -268,6 +274,20 @@ func _build_ui() -> void:
 
 	_build_duel_ui()
 	_build_overlay()
+	card_pick = CardPick.new()
+	card_pick.picked.connect(func(id):
+		game.pick_card(id)
+		var c := game.card_def(id)
+		toast("전장 카드: " + str(c.get("name", id)))
+		update_hud())
+	root_ui.add_child(card_pick)
+	exp_ui = ExpeditionUI.new()
+	exp_ui.battle.connect(_exp_battle)
+	exp_ui.quit_expedition.connect(func():
+		exped = null
+		exp_ui.visible = false
+		show_start_screen("세모귀 디펜스", _intro_text(), ""))
+	root_ui.add_child(exp_ui)
 
 
 func _stat(parent: Control, c: Color, tip: String) -> Label:
@@ -309,6 +329,11 @@ func _build_overlay() -> void:
 	ov_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ov_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ov_text.custom_minimum_size = Vector2(476, 0)
+	ov_lines = UIKit.label("", 16, UIKit.TEXT, false)
+	ov_lines.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ov_lines.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ov_lines.custom_minimum_size = Vector2(476, 0)
+	ov_lines.visible = false
 	ov_maps = VBoxContainer.new()
 	ov_maps.add_theme_constant_override("separation", 8)
 	var btns := HBoxContainer.new()
@@ -316,7 +341,11 @@ func _build_overlay() -> void:
 	btns.add_theme_constant_override("separation", 8)
 	ov_retry = UIKit.button("다시 하기")
 	UIKit.tint_button(ov_retry, UIKit.PRIMARY, Color("6c9bff"))
-	ov_retry.pressed.connect(func(): new_game(current_map))
+	ov_retry.pressed.connect(func():
+		if exped != null and not exped.cleared.has(exp_node):
+			_exp_battle(exp_node)
+		else:
+			new_game(current_map))
 	ov_copy = UIKit.button("플레이 로그 복사")
 	ov_copy.pressed.connect(copy_log)
 	ov_resume = UIKit.button("계속하기")
@@ -324,9 +353,15 @@ func _build_overlay() -> void:
 		hide_overlay()
 		paused = false
 		update_hud())
+	ov_next = UIKit.button("다음 칸으로", 20, 56)
+	UIKit.tint_button(ov_next, Color("e8833a"), UIKit.GOLD)
+	ov_next.pressed.connect(func():
+		hide_overlay()
+		exp_ui.open(exped))
+	ov_next.visible = false
 	for b in [ov_retry, ov_copy, ov_resume]:
 		btns.add_child(b)
-	for n in [ov_title, ov_text, ov_maps, btns]:
+	for n in [ov_title, ov_text, ov_lines, ov_next, ov_maps, btns]:
 		v.add_child(n)
 
 
@@ -502,10 +537,15 @@ func _layout() -> void:
 # ======================================================================
 # 게임 시작 / 화면 전환
 # ======================================================================
-func new_game(map_id: String = "") -> void:
+func new_game(map_id: String = "", opts: Dictionary = {}) -> void:
 	if map_id != "":
 		current_map = map_id
+	if opts.is_empty():
+		exped = null  # 맵을 직접 고르면 자유 판 (전장 카드는 켬)
+		opts = {"cards_on": true, "seed": randi()}
 	game = TDGame.new(DATA, current_map)
+	game.setup_run(opts)
+	card_pick.visible = false
 	view.clear_units()
 	view.build_board(game)
 	_apply_opts()
@@ -526,6 +566,13 @@ func show_start_screen(title: String, text: String, mode: String) -> void:
 	ov_text.text = text
 	for c in ov_maps.get_children():
 		c.queue_free()
+	ov_lines.visible = false
+	ov_next.visible = false
+	ov_maps.visible = true
+	var eb := UIKit.button("미니 원정 시작\n칸 5개를 골라 나아가며 보스 성채까지", 15, 58)
+	UIKit.tint_button(eb, Color("e8833a"), UIKit.GOLD)
+	eb.pressed.connect(start_expedition)
+	ov_maps.add_child(eb)
 	for m in DATA.maps:
 		var b := UIKit.button("%s\n%s" % [m.name, m.desc], 15, 58)
 		var mid: String = m.id
@@ -535,6 +582,52 @@ func show_start_screen(title: String, text: String, mode: String) -> void:
 	ov_retry.text = "처음부터" if mode == "menu" else "다시 하기"
 	ov_copy.visible = game != null and game.log.size() > 0
 	ov_resume.visible = game != null and game.result == null and mode == "menu"
+	overlay.visible = true
+
+
+# ======================================================================
+# 미니 원정
+# ======================================================================
+func start_expedition() -> void:
+	exped = Expedition.new(DATA, randi() % 100000 + 1)
+	hide_overlay()
+	exp_ui.open(exped)
+
+
+func _exp_battle(node_id: String) -> void:
+	exp_node = node_id
+	var n := exped.node(node_id)
+	var opts := exped.battle_opts()
+	exp_ui.visible = false
+	var keep := exped
+	new_game(n.map, opts)
+	exped = keep
+	toast("%s · %d웨이브" % [n.name, game.total_waves()])
+
+
+## 원정 전투 결과: 남은 진행 3줄 이상 + 큰 버튼 "다음 칸으로"
+func show_exp_result(r: Dictionary, got: Dictionary) -> void:
+	paused = true
+	var n := exped.node(exp_node)
+	if r.win:
+		ov_title.text = "%s 승리! %s" % [n.name, "★★★".substr(0, r.stars) + "☆☆☆".substr(r.stars)]
+		ov_text.text = "별 조각 +%d%s" % [got.shards, " (정찰대 습격 2배)" if n.kind == "raid" else ""]
+	else:
+		ov_title.text = "%s 패배" % n.name
+		ov_text.text = "웨이브 %d에서 무너졌어요. 같은 칸을 다시 할 수 있어요." % game.wave_index
+	var lines := exped.progress_lines(game)
+	ov_lines.text = "다음까지 남은 것\n" + "\n".join(lines.map(func(l): return "· " + l))
+	ov_lines.visible = true
+	ov_next.visible = r.win and not exped.finished
+	ov_next.text = "다음 칸으로"
+	ov_maps.visible = false
+	ov_retry.visible = not r.win
+	ov_retry.text = "이 칸 다시 하기"
+	ov_copy.visible = game.log.size() > 0
+	ov_resume.visible = false
+	if exped.finished:
+		ov_next.visible = true
+		ov_next.text = "원정 지도 보기"
 	overlay.visible = true
 
 
@@ -1288,6 +1381,8 @@ func handle_events(events: Array) -> void:
 				toast("웨이브 %d%s" % [ev.wave, " · 보스!" if ev.wave == game.total_waves() else ""])
 			"waveClear":
 				toast("클리어 +%dG" % ev.gold)
+			"cardOffer":
+				card_pick.show_cards(ev.cards, ev.wave)
 			"duelStart":
 				set_duel_ui(true)
 			"heroAttack":
@@ -1320,6 +1415,10 @@ func handle_events(events: Array) -> void:
 				toast("일찍 부르기 +%dG" % ev.gold)
 			"end":
 				var r: Dictionary = ev.result
+				if exped != null:
+					var got := exped.finish_battle(game)
+					get_tree().create_timer(0.6).timeout.connect(func(): show_exp_result(r, got))
+					continue
 				get_tree().create_timer(0.6).timeout.connect(func():
 					var title := ("승리! " + "★★★".substr(0, r.stars) + "☆☆☆".substr(r.stars)) if r.win else "패배"
 					var text := ("남은 생명 %d" % game.lives) if r.win else ("웨이브 %d에서 무너졌어요" % game.wave_index)

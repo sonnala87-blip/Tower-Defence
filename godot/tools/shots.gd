@@ -4,7 +4,8 @@ extends SceneTree
 ## 실행 (화면이 없는 서버에서는 xvfb-run 으로):
 ##   godot --path . -s res://tools/shots.gd -- --size=1920x1080 --tag=pc
 ##   godot --path . -s res://tools/shots.gd -- --size=2400x1080 --tag=mobile --touch
-## 장면: start(시작 화면), plan(타워 짓고 웨이브 진행 + 타워 선택), duel(보스전)
+## 장면: start(시작 화면), plan(타워 짓고 웨이브 진행 + 타워 선택), duel(보스전),
+##       card(전장 카드 고르기), result(원정 결과 화면 남은 진행), map(원정 지도), merchant(상인)
 
 const STEP := 1.0 / 60.0
 var main: Node
@@ -100,4 +101,51 @@ func _run() -> void:
 		main.refresh_duel_ui()
 	if only == "" or only == "duel":
 		await shot("duel")
+
+	# 전장 카드: 5웨이브를 막은 순간
+	main.new_game("plains")
+	g = main.game
+	g.gold += 3000
+	build_best("arrow")
+	build_best("cannon")
+	build_best("barracks")
+	await advance(0.5)
+	g.wave_index = 5
+	g.offer_cards()
+	main.handle_events(g.drain_events())
+	await frames(3)
+	if only == "" or only == "card":
+		await shot("card")
+	main.card_pick.visible = false
+
+	# 미니 원정: 첫 칸 승리 → 결과 화면 → 원정 지도
+	main.start_expedition()
+	await frames(3)
+	if only == "" or only == "map0":
+		await shot("map0")
+	main.exp_ui._press("n1")
+	await advance(1.0)
+	g = main.game
+	g.cards = ["arrow_rate", "cannon_fire"]
+	g.lives = 20
+	g.result = {"win": true, "stars": 3}
+	main.handle_events([{"type": "end", "result": g.result}])
+	await create_timer(0.8).timeout
+	await frames(3)
+	if only == "" or only == "result":
+		await shot("result")
+	main.ov_next.pressed.emit()
+	await frames(3)
+	if only == "" or only == "map":
+		await shot("map")
+	# 정찰대 습격을 이기고 상인 칸으로
+	main.exp_ui._press("n3")
+	main.game.result = {"win": true, "stars": 2}
+	main.exped.finish_battle(main.game)
+	main.hide_overlay()
+	main.exp_ui.open(main.exped)
+	main.exp_ui._press("n4")
+	await frames(3)
+	if only == "" or only == "merchant":
+		await shot("merchant")
 	quit()
