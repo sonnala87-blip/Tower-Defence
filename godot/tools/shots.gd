@@ -1,0 +1,103 @@
+extends SceneTree
+## 화면 캡처 도구: 실제 게임 화면을 PC·모바일 크기로 찍어 build/shots/ 에 저장한다.
+##
+## 실행 (화면이 없는 서버에서는 xvfb-run 으로):
+##   godot --path . -s res://tools/shots.gd -- --size=1920x1080 --tag=pc
+##   godot --path . -s res://tools/shots.gd -- --size=2400x1080 --tag=mobile --touch
+## 장면: start(시작 화면), plan(타워 짓고 웨이브 진행 + 타워 선택), duel(보스전)
+
+const STEP := 1.0 / 60.0
+var main: Node
+var out_dir := "res://build/shots/"
+var tag := "pc"
+var only := ""
+
+
+func _initialize() -> void:
+	var size := Vector2i(1920, 1080)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--size="):
+			var p := a.substr(7).split("x")
+			size = Vector2i(int(p[0]), int(p[1]))
+		elif a.begins_with("--tag="):
+			tag = a.substr(6)
+		elif a.begins_with("--only="):
+			only = a.substr(7)
+	DisplayServer.window_set_size(size)
+	root.size = size
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out_dir))
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	_run.call_deferred()
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func advance(sec: float) -> void:
+	var n := int(sec / STEP)
+	for i in n:
+		main.game.update(STEP)
+		if i % 6 == 5:
+			main.paused = true
+			main.handle_events(main.game.drain_events())
+			main.view.sync(main.game, STEP * 6, [])
+			await process_frame
+	main.update_hud()
+
+
+func shot(name: String) -> void:
+	await frames(4)
+	var img := root.get_texture().get_image()
+	var path := out_dir + "%s_%s.png" % [tag, name]
+	img.save_png(ProjectSettings.globalize_path(path))
+	print("저장: ", path, " ", img.get_size())
+
+
+func build_best(type: String) -> TDGame.Tower:
+	var sim := load("res://tools/simulate.gd")
+	var t: Vector2i = sim.best_tile(main.game, type)
+	return main.game.build(type, t.x, t.y)
+
+
+func _run() -> void:
+	await frames(10)
+	if only == "" or only == "start":
+		await shot("start")
+	# 평소 화면: 타워 몇 개 짓고 웨이브 3까지 진행
+	main.new_game("plains")
+	var g: TDGame = main.game
+	g.gold += 3000
+	var a := build_best("arrow")
+	build_best("barracks")
+	var m := build_best("magic")
+	build_best("cannon")
+	build_best("support")
+	for i in 2:
+		g.upgrade(a.uid)
+		g.upgrade(m.uid)
+	for w in 3:
+		main.start_wave()
+		await advance(9.0 if w < 2 else 7.0)
+		if g.phase == "wave" and w < 2:
+			await advance(14.0)
+	main.select({"kind": "tower", "uid": a.uid})
+	await frames(3)
+	if only == "" or only == "plan":
+		await shot("plan")
+	main.hide_panel()
+	# 보스전
+	g.debug_spawn_boss()
+	for i in 40:
+		await advance(0.25)
+		if g.duel != null:
+			break
+	await advance(3.5)  # 등장 연출이 끝나고 싸움 중
+	for i in 3:
+		await frames(2)
+		main.refresh_duel_ui()
+	if only == "" or only == "duel":
+		await shot("duel")
+	quit()
