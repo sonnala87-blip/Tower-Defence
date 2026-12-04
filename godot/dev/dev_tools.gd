@@ -2,14 +2,15 @@ extends Node
 ## 개발자 판 전용 도구. 정식 판 내보내기에서는 res://dev/ 폴더째 빠지므로 이 코드가 들어가지 않는다.
 ## main.gd 는 Build.dev_tools_script() 로만 이 파일을 불러온다 (직접 preload 금지).
 ##
-## 지금 들어 있는 것: 🐞 디버그 버튼 + 패널 (수치 편집기, +500 골드, 생명 +10, 웨이브 건너뛰기, 보스 소환, 로그 복사)
-## 다음에 추가: 웨이브 편집기 → 맵 편집기 ("실제 게임에 저장" 버튼 포함)
+## 지금 들어 있는 것: 🐞 디버그 버튼 + 패널 (수치·웨이브·맵 편집기, +500 골드, 생명 +10, 웨이브 건너뛰기, 보스 소환, 로그 복사)
+## 편집기 3개(수치·웨이브·맵) 모두 "실제 게임에 저장" 버튼이 있다.
 
 var main: Node
 var btn: Button
 var panel: PanelContainer
 var tuner: Control
 var tuner_layer: CanvasLayer
+var editors := {}
 
 
 func attach(m: Node) -> void:
@@ -38,7 +39,7 @@ func attach(m: Node) -> void:
 	panel.anchor_top = 1
 	panel.anchor_bottom = 1
 	panel.offset_left = 64
-	panel.offset_top = -372
+	panel.offset_top = -456
 	panel.offset_bottom = -126
 	panel.visible = false
 	layer.add_child(panel)
@@ -46,7 +47,7 @@ func attach(m: Node) -> void:
 	v.add_theme_constant_override("separation", 6)
 	panel.add_child(v)
 	v.add_child(UIKit.label("개발자 도구", 15, UIKit.GOLD))
-	for it in [["tuner", "수치 편집기"], ["gold", "+500 골드"], ["lives", "생명 +10"], ["skip", "웨이브 건너뛰기"], ["boss", "보스 소환"], ["log", "로그 복사"]]:
+	for it in [["tuner", "수치 편집기"], ["waves", "웨이브 편집기"], ["map", "맵 편집기"], ["gold", "+500 골드"], ["lives", "생명 +10"], ["skip", "웨이브 건너뛰기"], ["boss", "보스 소환"], ["log", "로그 복사"]]:
 		var b := UIKit.button(it[1], 14, 34)
 		var act: String = it[0]
 		b.pressed.connect(func(): run(act))
@@ -65,6 +66,14 @@ func run(act: String) -> void:
 				tuner.main = main
 				tuner_layer.add_child(tuner)
 			tuner.open()
+		"waves", "map":
+			panel.visible = false
+			if not editors.has(act):
+				var ed: Control = load("res://dev/wave_editor.gd" if act == "waves" else "res://dev/map_editor.gd").new()
+				ed.main = main
+				tuner_layer.add_child(ed)
+				editors[act] = ed
+			editors[act].open()
 		"gold":
 			game.gold += 500
 		"lives":

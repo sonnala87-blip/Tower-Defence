@@ -32,6 +32,10 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+func want(name: String) -> bool:
+	return only == "" or name in only.split(",")
+
+
 func frames(n: int) -> void:
 	for i in n:
 		await process_frame
@@ -65,7 +69,7 @@ func build_best(type: String) -> TDGame.Tower:
 
 func _run() -> void:
 	await frames(10)
-	if only == "" or only == "start":
+	if want("start"):
 		await shot("start")
 	# 평소 화면: 타워 몇 개 짓고 웨이브 3까지 진행
 	main.new_game("plains")
@@ -86,7 +90,7 @@ func _run() -> void:
 			await advance(14.0)
 	main.select({"kind": "tower", "uid": a.uid})
 	await frames(3)
-	if only == "" or only == "plan":
+	if want("plan"):
 		await shot("plan")
 	main.hide_panel()
 	# 보스전
@@ -99,7 +103,7 @@ func _run() -> void:
 	for i in 3:
 		await frames(2)
 		main.refresh_duel_ui()
-	if only == "" or only == "duel":
+	if want("duel"):
 		await shot("duel")
 
 	# 전장 카드: 5웨이브를 막은 순간
@@ -114,14 +118,14 @@ func _run() -> void:
 	g.offer_cards()
 	main.handle_events(g.drain_events())
 	await frames(3)
-	if only == "" or only == "card":
+	if want("card"):
 		await shot("card")
 	main.card_pick.visible = false
 
 	# 미니 원정: 첫 칸 승리 → 결과 화면 → 원정 지도
 	main.start_expedition()
 	await frames(3)
-	if only == "" or only == "map0":
+	if want("map0"):
 		await shot("map0")
 	main.exp_ui._press("n1")
 	await advance(1.0)
@@ -132,11 +136,11 @@ func _run() -> void:
 	main.handle_events([{"type": "end", "result": g.result}])
 	await create_timer(0.8).timeout
 	await frames(3)
-	if only == "" or only == "result":
+	if want("result"):
 		await shot("result")
 	main.ov_next.pressed.emit()
 	await frames(3)
-	if only == "" or only == "map":
+	if want("map"):
 		await shot("map")
 	# 정찰대 습격을 이기고 상인 칸으로
 	main.exp_ui._press("n3")
@@ -146,7 +150,7 @@ func _run() -> void:
 	main.exp_ui.open(main.exped)
 	main.exp_ui._press("n4")
 	await frames(3)
-	if only == "" or only == "merchant":
+	if want("merchant"):
 		await shot("merchant")
 
 	# 개발자 수치 편집기 (저장은 하지 않고 값 하나만 바꿔 보여 준 뒤 되돌림)
@@ -159,8 +163,41 @@ func _run() -> void:
 		tn.data.towers.arrow.levels[0].damage = 9.0
 		tn._fields()
 		await frames(3)
-		if only == "" or only == "tuner":
+		if want("tuner"):
 			await shot("tuner")
 		tn.revert_all()
 		tn.close_tuner()
+		# 웨이브 편집기: 보스 웨이브
+		main.dev_tools.run("waves")
+		var we = main.dev_tools.editors["waves"]
+		we.wave_n = 15
+		we.refresh()
+		await frames(3)
+		if want("waves"):
+			await shot("waves")
+		we.close_editor()
+		# 맵 편집기: 새 맵에 길을 그리는 중 (저장하지 않음)
+		main.dev_tools.run("map")
+		var me = main.dev_tools.editors["map"]
+		me.map_i = 1
+		me.refresh()
+		await frames(3)
+		if want("map_canyon"):
+			await shot("map_canyon")
+		var MD = load("res://dev/map_data.gd")
+		var nm: Dictionary = MD.new_map(me.data)
+		me.map_i = me.data.maps.size() - 1
+		var pth := []
+		nm.paths.append(pth)
+		for t in [Vector2i(0, 2), Vector2i(10, 2), Vector2i(10, 6), Vector2i(15, 6)]:
+			MD.extend_path(pth, t, 16, 9)
+		MD.finish_path(pth, 16, 9)
+		for t in [Vector2i(4, 4), Vector2i(5, 4), Vector2i(13, 3)]:
+			MD.toggle_blocked(nm, t, 16, 9)
+		me.refresh()
+		await frames(3)
+		if want("map_new"):
+			await shot("map_new")
+		me.revert_all()
+		me.close_editor()
 	quit()

@@ -31,6 +31,8 @@ func _init() -> void:
 	battle_cards()
 	expedition()
 	stat_editor()
+	wave_editor()
+	map_editor()
 	assets()
 	build_split()
 	print("테스트: %d 통과, %d 실패" % [pass_n, fail_n])
@@ -900,6 +902,92 @@ func stat_editor() -> void:
 	check("편집기 실행 중이 아니면 개발자 판 파일에 저장 (게임 파일은 안 건드림)", SD.save_target() == "user://dev/balance.json" or OS.has_feature("editor"))
 	DirAccess.remove_absolute(tgt)
 	DirAccess.remove_absolute(r.backup)
+
+
+func wave_editor() -> void:
+	print("웨이브 편집기 (개발자 판)")
+	var WD = load("res://dev/wave_data.gd")
+	var SD = load("res://dev/stat_data.gd")
+	var d: Dictionary = GameDataScript.load_json("res://data/balance.json")
+	var w1: Dictionary = d.waves[0]
+	check("웨이브 1: 생쥐 8마리, 길이 7초", WD.count(w1) == 8 and is_equal_approx(WD.length(w1), 7.0), [WD.count(w1), WD.length(w1)])
+	check("체력 합 = 생쥐 체력 × 8", is_equal_approx(WD.total_hp(d, 1), float(d.enemies.grunt.hp) * 8))
+	check("마리 수 바꾸기", WD.set_field(w1, 0, "count", 10) and int(w1.groups[0][1]) == 10)
+	check("마리 0은 거절", not WD.set_field(w1, 0, "count", 0))
+	check("간격 0은 거절", not WD.set_field(w1, 0, "gap", 0.0))
+	check("시작 음수는 거절", not WD.set_field(w1, 0, "start", -1.0))
+	check("적 종류 바꾸기", WD.set_field(w1, 0, "enemy", "runner") and w1.groups[0][0] == "runner")
+	WD.add_group(w1, "flyer")
+	check("무리 추가: 앞 무리가 끝난 뒤에 시작", w1.groups.size() == 2 and float(w1.groups[1][3]) > WD.group_end(w1.groups[0]), w1.groups)
+	check("무리 삭제", WD.remove_group(w1, 1) and w1.groups.size() == 1)
+	check("마지막 무리는 못 지움", not WD.remove_group(w1, 0))
+	var n0: int = d.waves.size()
+	var at: int = WD.add_wave(d, 3)
+	check("웨이브 추가 (3 뒤에 3을 복사)", d.waves.size() == n0 + 1 and at == 4 and JSON.stringify(d.waves[3]) == JSON.stringify(d.waves[2]))
+	check("웨이브 삭제", WD.remove_wave(d, 4) and d.waves.size() == n0)
+	check("문제 없음", WD.problems(d).is_empty(), WD.problems(d))
+	d.waves[2].groups[0][0] = "dragon"
+	check("없는 적은 문제로 잡힘", WD.problems(d).size() == 1)
+	d.waves[2].groups[0][0] = "grunt"
+
+	# 편집한 웨이브가 실제 게임에 그대로 나오는지
+	var g := TDGame.new(d, "plains")
+	g.start_wave()
+	run(g, 3.0)
+	var kinds := {}
+	for e in g.enemies:
+		kinds[e.type] = true
+	check("편집한 웨이브 1이 게임에서 너구리 도둑으로 나옴", kinds.has("runner") and not kinds.has("grunt"), kinds.keys())
+	var text: String = SD.to_json_text(d)
+	var back: Dictionary = JSON.parse_string(text)
+	check("저장 뒤 다시 읽어도 같은 웨이브", SD.diff(back.waves[0], d.waves[0]).is_empty() and back.waves[0].groups.size() == d.waves[0].groups.size())
+
+
+func map_editor() -> void:
+	print("맵 편집기 (개발자 판)")
+	var MD = load("res://dev/map_data.gd")
+	var d: Dictionary = GameDataScript.load_json("res://data/balance.json")
+	var cols := int(d.grid.cols)
+	var rows := int(d.grid.rows)
+	var probs := []
+	for m in d.maps:
+		probs.append_array(MD.problems(m, cols, rows))
+	check("지금 맵 2개는 문제 없음", probs.is_empty(), probs)
+	var m: Dictionary = MD.new_map(d)
+	check("새 맵: 겹치지 않는 id", m.id != "plains" and m.id != "canyon" and d.maps.size() == 3)
+	check("새 맵은 길이 없어서 문제", MD.problems(m, cols, rows).size() > 0)
+	var p := []
+	m.paths.append(p)
+	check("입구는 가장자리 칸에서만", not MD.extend_path(p, Vector2i(5, 5), cols, rows) and p.is_empty())
+	check("왼쪽 가장자리에서 시작 → 보드 밖 입구 점 자동", MD.extend_path(p, Vector2i(0, 2), cols, rows) and p[0] == [-1, 2] and p[1] == [0, 2], p)
+	MD.extend_path(p, Vector2i(6, 2), cols, rows)
+	check("같은 줄은 곧게 이어지고 가운데 점은 합쳐짐", p.size() == 2 and p[1] == [6, 2], p)
+	MD.extend_path(p, Vector2i(10, 6), cols, rows)
+	check("다른 줄은 가로 먼저 꺾어 이음 (같은 줄 점은 합쳐짐)", p.size() == 3 and p[1] == [10, 2] and p[2] == [10, 6], p)
+	MD.extend_path(p, Vector2i(15, 6), cols, rows)
+	check("아직 안 끝난 길은 문제", not MD.is_finished(p, cols, rows))
+	check("오른쪽 가장자리에서 길 끝내기 → 보드 밖으로", MD.finish_path(p, cols, rows) and p[p.size() - 1] == [16, 6], p)
+	check("끝난 길", MD.is_finished(p, cols, rows))
+	check("길 위는 막을 수 없음", not MD.toggle_blocked(m, Vector2i(3, 2), cols, rows))
+	check("길 아닌 칸 막기·풀기", MD.toggle_blocked(m, Vector2i(3, 5), cols, rows) and MD.is_blocked(m, Vector2i(3, 5)) and MD.toggle_blocked(m, Vector2i(3, 5), cols, rows) and not MD.is_blocked(m, Vector2i(3, 5)))
+	check("새 맵 문제 없음", MD.problems(m, cols, rows).is_empty(), MD.problems(m, cols, rows))
+	var tiles: Array = MD.path_tiles(p, cols, rows)
+	check("길 칸 수 = 11 + 4 + 5 = 20", tiles.size() == 20, tiles.size())
+	check("지을 칸 = 전체 − 길", MD.build_count(m, cols, rows) == cols * rows - 20)
+
+	# 편집한 맵으로 실제 게임이 돌아가는지
+	var g := TDGame.new(d, m.id)
+	check("새 맵으로 게임 시작", g.map.id == m.id and g.paths.size() == 1)
+	check("길 위에는 못 짓고 옆에는 지음", not g.can_build_at(3, 2) and g.can_build_at(3, 3))
+	g.cat.x = 5.5
+	g.cat.y = 8.5
+	g.cat.home_x = 5.5
+	g.cat.home_y = 8.5
+	g.start_wave()
+	run(g, 60.0)
+	check("적이 새 길을 따라 성까지 감 (아무것도 안 지으면 생명이 줄어듦)", g.lives < int(d.economy.lives), g.lives)
+	MD.undo_point(p)
+	check("한 점 취소하면 다시 안 끝난 길", not MD.is_finished(p, cols, rows))
 
 
 func _diff_lines(a: String, b: String) -> Array:
