@@ -12,6 +12,8 @@ var fail_n := 0
 
 func _init() -> void:
 	DATA = GameDataScript.load_json("res://data/balance.json")
+	campaign()
+	endless_mode()
 	basic()
 	barracks()
 	blocking()
@@ -57,6 +59,137 @@ func run(g: TDGame, sec: float, each: Callable = Callable()) -> void:
 
 func game(map_id: String = "plains") -> TDGame:
 	return TDGame.new(DATA, map_id)
+
+
+# ---------------- 스토리 모드 (data/stages.json) ----------------
+func campaign() -> void:
+	print("스토리 모드")
+	var c := Campaign.new(DATA)
+	var list := c.stages()
+	check("스테이지 30개, 장 3개, 난이도 3개", list.size() == 30 and c.regions().size() == 3 and c.difficulties().size() == 3, [list.size(), c.regions().size()])
+	var bad := []
+	for s in list:
+		var m := c.map_def(s.map)
+		if m.id != s.map:
+			bad.append(s.id + " 맵 없음")
+		for w in s.waves:
+			for gr in w.groups:
+				if not DATA.enemies.has(gr[0]) or int(gr[1]) < 1:
+					bad.append(s.id + " 적 " + str(gr))
+		for t in s.towers:
+			if not DATA.towers.has(t):
+				bad.append(s.id + " 타워 " + t)
+	check("모든 스테이지의 맵·적·타워가 실제로 있음", bad.is_empty(), bad)
+	var mbad := []
+	for m in c.def.maps:
+		var g := TDGame.new(DATA, "", m)
+		for b in m.blocked:
+			if g.is_path(int(b[0]), int(b[1])):
+				mbad.append("%s 길 위 막힌 칸 %s" % [m.id, b])
+		for pts in m.paths:
+			if int(pts[0][0]) != -1 or int(pts[pts.size() - 1][0]) != 16:
+				mbad.append(m.id + " 길이 왼쪽에서 오른쪽 성으로 가지 않음")
+			for i in range(pts.size() - 1):
+				if int(pts[i][0]) != int(pts[i + 1][0]) and int(pts[i][1]) != int(pts[i + 1][1]):
+					mbad.append(m.id + " 대각선 길")
+		var free := 0
+		for x in range(16):
+			for y in range(9):
+				if g.can_build_at(x, y):
+					free += 1
+		if free < 60:
+			mbad.append("%s 건설 칸 %d" % [m.id, free])
+	check("새 맵: 길은 가로세로, 막힌 칸이 길 위에 없고 건설 칸 넉넉", mbad.is_empty(), mbad)
+	# 배우는 순서: 타워는 한 번에 늘기만 하고, 1-1 은 화살만, 마지막 장은 전부
+	var grow := true
+	for i in range(1, list.size()):
+		for t in list[i - 1].towers:
+			if not list[i].towers.has(t):
+				grow = false
+	check("1-1 은 화살 타워만, 타워는 스테이지마다 늘기만 함", list[0].towers == ["arrow"] and grow)
+	var last: Dictionary = list[list.size() - 1]
+	check("최종 스테이지: 타워 6종·특화·카드·아이템 4종 전부, 보스 3", last.towers.size() == 6 and last.specials and last.cards and (last.items as Array).size() == 4 and _boss_count(last) == 3)
+	var r1_items := true
+	for s in c.region_stages(0):
+		if not (s.items is bool and s.items == false):
+			r1_items = false
+	check("1장은 골드 아이템 없음 (배우기), 2장부터 하나씩", r1_items and (c.stage("2-1").items as Array).size() == 1)
+	# 곡선: 장이 오를수록 생명은 줄고 웨이브는 늘어남
+	check("장이 오를수록 생명 20 → 15 → 10, 웨이브 5 → 20", int(list[0].lives) == 20 and int(c.stage("2-1").lives) == 15 and int(last.lives) == 10 and list[0].waves.size() == 5 and last.waves.size() == 20)
+
+	# 스테이지 판 설정
+	var g1 := c.make_game("1-1")
+	check("1-1: 화살만 지을 수 있음", g1.tower_allowed("arrow") and not g1.tower_allowed("cannon") and g1.build("cannon", 0, 0) == null)
+	check("1-1: 시작 골드·생명·웨이브가 스테이지 값", g1.gold == int(list[0].gold) and g1.lives == 20 and g1.total_waves() == 5)
+	var t1 := g1.build("arrow", 5, 2)
+	g1.gold = 9999
+	g1.upgrade(t1.uid)
+	g1.upgrade(t1.uid)
+	check("특화가 막힌 스테이지는 3단계에서 멈춤", t1.level == 3 and g1.upgrade_info(t1).is_empty())
+	var gn := c.make_game("2-1", "normal")
+	var gh := c.make_game("2-1", "hard")
+	var gx := c.make_game("2-1", "hardcore")
+	check("하드: 적 체력 ↑, 골드 ↓ / 하드코어: 생명 절반", gh.hp_mult > gn.hp_mult and gh.gold < gn.gold and gx.lives == int(round(gn.lives * 0.5)), [gn.lives, gx.lives])
+	gn.start_wave()
+	var e := gn.spawn({"enemy": "grunt", "path": 0})
+	check("스테이지 체력 배율이 적 체력에 들어감", is_equal_approx(e.max_hp, 40.0 * gn.hp_mult), [e.max_hp, gn.hp_mult])
+	check("스테이지 웨이브를 씀 (balance.json 웨이브와 다름)", gn.waves == c.stage("2-1").waves and gn.total_waves() == c.stage("2-1").waves.size())
+
+	# 열림 규칙과 보상
+	check("처음엔 노멀 1-1만 열림", c.is_unlocked("1-1", "normal") and not c.is_unlocked("1-2", "normal") and not c.is_unlocked("1-1", "hard"))
+	var lose := c.record("1-1", "normal", {"win": false, "stars": 0})
+	check("지면 아무것도 안 열림", lose.crowns == 0 and not c.is_unlocked("1-2", "normal"))
+	var win := c.record("1-1", "normal", {"win": true, "stars": 2})
+	check("이기면 다음 스테이지·하드 1-1 열림 + 첫 클리어 왕국 골드", win.first_clear and win.crowns > 0 and c.is_unlocked("1-2", "normal") and c.is_unlocked("1-1", "hard") and c.crowns == win.crowns)
+	var again := c.record("1-1", "normal", {"win": true, "stars": 3})
+	check("다시 깨면 별만 갱신, 골드는 처음 한 번", again.crowns == 0 and c.best_stars("1-1", "normal") == 3)
+	check("어려운 난이도·뒤쪽 장일수록 보상이 큼", c.reward_for("1-1", "hard") > c.reward_for("1-1", "normal") and c.reward_for("3-1", "normal") > c.reward_for("1-1", "normal") and c.reward_for("1-1", "hardcore") > c.reward_for("1-1", "hard"))
+	check("무한 디펜스는 처음엔 잠김", not c.endless_unlocked("normal"))
+	for s in list:
+		c.record(s.id, "normal", {"win": true, "stars": 1})
+	check("최종 스테이지를 노멀로 깨면 노멀 무한 디펜스만 열림", c.endless_unlocked("normal") and not c.endless_unlocked("hard"))
+	var g3 := c.make_game("3-1", "hardcore")
+	check("별은 그 판의 시작 생명 기준", g3.start_lives == g3.lives and g3.start_lives == 5)
+
+
+func endless_mode() -> void:
+	print("무한 디펜스")
+	var c := Campaign.new(DATA)
+	var g := c.make_endless("citadel", "normal", 5)
+	check("무한 디펜스 판: 끝이 없음, 시작 골드·생명", g.is_endless() and g.total_waves() > 100000 and g.gold == int(c.endless_cfg().gold) and g.lives == int(c.endless_cfg().lives))
+	var ex := Endless.new(c.endless_cfg(), 5)
+	var w1 := ex.wave(1)
+	check("같은 시드면 같은 단계", JSON.stringify(w1) == JSON.stringify(Endless.new(c.endless_cfg(), 5).wave(1)))
+	var cnt := func(w: Dictionary, boss: bool) -> int:
+		var n := 0
+		for gr in w.groups:
+			if (gr[0] == "boss") == boss:
+				n += int(gr[1])
+		return n
+	check("10단계마다 보스 +1 (10단계 1, 20단계 2), 그 외엔 없음", cnt.call(ex.wave(10), true) == 1 and cnt.call(ex.wave(20), true) == 2 and cnt.call(ex.wave(11), true) == 0)
+	check("단계가 오를수록 적이 많아짐", cnt.call(ex.wave(30), false) > cnt.call(ex.wave(5), false) * 2, [cnt.call(ex.wave(5), false), cnt.call(ex.wave(30), false)])
+	check("1단계 시작하면 웨이브가 만들어짐", g.start_wave() and g.wave_index == 1 and g.waves.size() == 1 and g.spawn_queue.size() > 0)
+	var g2 := c.make_endless("citadel", "normal", 5)
+	g2.start_wave()
+	g2.spawn_queue.clear()
+	g2.enemies.clear()
+	g2.update(0.05)
+	check("단계 사이 준비 시간은 무한 디펜스 값, 일찍 누르면 남은 초 × 5골드", g2.phase == "prep" and is_equal_approx(float(g2.prep_timer), float(c.endless_cfg().prepTime)) and g2.early_bonus() == int(c.endless_cfg().prepTime) * int(c.endless_cfg().earlyGoldPerSec), [g2.prep_timer, g2.early_bonus()])
+	var gh := c.make_endless("citadel", "hardcore", 5)
+	check("무한 디펜스도 난이도 배율 (하드코어 체력↑ 생명 절반)", gh.hp_mult > g.hp_mult and gh.lives == g.lives / 2)
+	var r1 := c.record_endless("normal", 9)
+	var r2 := c.record_endless("normal", 25)
+	var r3 := c.record_endless("normal", 22)
+	check("10단계를 처음 넘길 때마다 왕국 골드, 최고 기록 유지", r1.crowns == 0 and r2.crowns > 0 and r2.new_best and r3.crowns == 0 and not r3.new_best and int(c.endless_best.normal) == 25, [r1, r2, r3])
+
+
+func _boss_count(s: Dictionary) -> int:
+	var n := 0
+	for w in s.waves:
+		for gr in w.groups:
+			if gr[0] == "boss":
+				n += int(gr[1])
+	return n
 
 
 func near(a: float, b: float, eps: float = 1e-6) -> bool:
