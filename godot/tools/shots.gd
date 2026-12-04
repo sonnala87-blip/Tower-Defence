@@ -148,4 +148,19 @@ func _run() -> void:
 	await frames(3)
 	if only == "" or only == "merchant":
 		await shot("merchant")
+
+	# 개발자 수치 편집기 (저장은 하지 않고 값 하나만 바꿔 보여 준 뒤 되돌림)
+	if main.dev_tools != null:
+		main.exp_ui.visible = false
+		main.dev_tools.run("tuner")
+		var tn = main.dev_tools.tuner
+		tn.select_group("towers")
+		tn.select_item("arrow")
+		tn.data.towers.arrow.levels[0].damage = 9.0
+		tn._fields()
+		await frames(3)
+		if only == "" or only == "tuner":
+			await shot("tuner")
+		tn.revert_all()
+		tn.close_tuner()
 	quit()

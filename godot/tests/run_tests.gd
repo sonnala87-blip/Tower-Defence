@@ -30,6 +30,7 @@ func _init() -> void:
 	duel_random()
 	battle_cards()
 	expedition()
+	stat_editor()
 	assets()
 	build_split()
 	print("테스트: %d 통과, %d 실패" % [pass_n, fail_n])
@@ -863,6 +864,52 @@ func expedition() -> void:
 	ex2.leave_merchant()
 	ex2.enter("n5")
 	check("유물: 시작 골드 +60", int(ex2.battle_opts().gold) == 60, ex2.battle_opts())
+
+
+func stat_editor() -> void:
+	print("수치 편집기 (개발자 판)")
+	var SD = load("res://dev/stat_data.gd")
+	var text := FileAccess.get_file_as_string("res://data/balance.json")
+	var d: Dictionary = JSON.parse_string(text)
+	check("저장 모양이 원래 파일과 글자 하나까지 같음 (안 바꾸면 변경 없음)", SD.to_json_text(d) == text)
+	var groups := []
+	for g in SD.GROUPS:
+		if SD.items(d, g[0]).size() > 0:
+			groups.append(g[0])
+	check("그룹 7개 모두 항목이 있음", groups.size() == 7, groups)
+	var f: Array = SD.fields(d, "towers", "arrow")
+	var labels := f.map(func(x): return x.label)
+	check("화살 타워: 단계별 피해·간격·사거리·비용이 보임", labels.has("1단계 · 피해") and labels.has("3단계 · 공격 간격(초)") and labels.has("2단계 · 비용"), labels)
+	var econ: Array = SD.fields(d, "economy", "")
+	check("경제: 시작 골드가 보임", econ.any(func(x): return x.label == "시작 골드" and x.value == 220.0))
+	check("값 바꾸기", SD.set_at(d, "economy/startGold", 300.0) and d.economy.startGold == 300.0)
+	check("음수는 거절", not SD.set_at(d, "economy/startGold", -5.0) and d.economy.startGold == 300.0)
+	check("공격 간격 0은 거절", not SD.set_at(d, "towers/arrow/levels/0/interval", 0.0))
+	check("숫자가 아닌 칸(이름)은 못 바꿈", not SD.set_at(d, "towers/arrow/name", 3.0))
+	check("없는 칸은 못 바꿈", not SD.set_at(d, "towers/nope/cost", 3.0))
+	var orig: Dictionary = JSON.parse_string(text)
+	check("바뀐 칸 수 = 1", SD.diff(orig, d).size() == 1, SD.diff(orig, d))
+	var out: String = SD.to_json_text(d)
+	check("저장 글자에서 바뀐 줄은 시작 골드 한 줄뿐", _diff_lines(text, out) == ["  \"startGold\": 300,"], _diff_lines(text, out))
+	var tgt := "user://dev/test_balance.json"
+	SD.save(orig, tgt)
+	var r: Dictionary = SD.save(d, tgt)
+	check("저장 성공 + 기존 파일 백업", r.ok and r.backup != "" and FileAccess.file_exists(r.backup), r)
+	check("백업에는 예전 값", FileAccess.get_file_as_string(r.backup) == text)
+	check("저장한 파일을 다시 읽으면 바꾼 값", GameDataScript.load_json(tgt).economy.startGold == 300.0)
+	check("편집기 실행 중이 아니면 개발자 판 파일에 저장 (게임 파일은 안 건드림)", SD.save_target() == "user://dev/balance.json" or OS.has_feature("editor"))
+	DirAccess.remove_absolute(tgt)
+	DirAccess.remove_absolute(r.backup)
+
+
+func _diff_lines(a: String, b: String) -> Array:
+	var la := a.split("\n")
+	var lb := b.split("\n")
+	var out := []
+	for i in mini(la.size(), lb.size()):
+		if la[i] != lb[i]:
+			out.append(lb[i])
+	return out
 
 
 func build_split() -> void:
