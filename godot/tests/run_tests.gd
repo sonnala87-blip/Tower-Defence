@@ -29,6 +29,7 @@ func _init() -> void:
 	duel_finish()
 	duel_random()
 	battle_cards()
+	shop_items()
 	expedition()
 	stat_editor()
 	assets()
@@ -801,6 +802,118 @@ func battle_cards() -> void:
 	check("지은 타워의 카드가 더 자주 나옴", hit_built > hit_none, [hit_built, hit_none])
 
 
+func _spawn_n(g: TDGame, type: String, n: int, d0: float = 4.0) -> Array:
+	var out := []
+	for i in n:
+		var e := g.spawn({"enemy": type, "path": 0})
+		e.d = d0 + i * 0.3
+		var p: Dictionary = e.path.point_at(e.d)
+		e.x = p.x
+		e.y = p.y
+		out.append(e)
+	return out
+
+
+func shop_items() -> void:
+	print("전투 중 상점 (일회용 아이템)")
+	var ids := (DATA.items.list as Array).map(func(it): return it.id)
+	check("아이템 4종: 얼음 결정·화염 단지·전투 북·왕국 포격", ids == ["freeze", "firebomb", "drum", "bombard"], ids)
+	var g := game()
+	g.gold = 5000
+	check("준비 시간에는 못 씀", not g.item_state("freeze").ok and g.item_state("freeze").reason == "웨이브 중에만 써요")
+	check("준비 시간에 쓰기 거절 (골드 그대로)", not g.use_item("freeze", 3, 3) and g.gold == 5000)
+	g.start_wave()
+	g.spawn_queue = []
+	var es := _spawn_n(g, "armored", 3)
+	var fly: TDGame.Enemy = _spawn_n(g, "flyer", 1)[0]
+	var e: TDGame.Enemy = es[0]
+	var fz: Dictionary = g.item_def("freeze")
+	check("얼음 결정 사용", g.use_item("freeze", e.x, e.y))
+	check("값만큼 골드 빠짐", g.gold == 5000 - int(fz.cost))
+	check("반경 안 적이 얼어붙음", es.all(func(x): return x.frozen_until > g.time and x.stun_until > g.time))
+	check("공중 적도 얼림", fly.frozen_until > g.time or TDGame.dist(fly.x, fly.y, e.x, e.y) > float(fz.radius))
+	check("쓸 때마다 값이 오름", g.item_cost("freeze") == int(fz.cost) + int(fz.costStep))
+	check("재사용 대기 중엔 못 씀", not g.item_state("freeze").ok and g.item_state("freeze").cd > 0)
+	var d0 := e.d
+	run(g, 1.0)
+	check("얼어 있는 동안 안 움직임", absf(e.d - d0) < 0.001)
+	run(g, float(fz.cooldown))
+	check("재사용 대기가 끝나면 다시 씀", g.item_state("freeze").ok or g.enemies.is_empty(), g.item_state("freeze"))
+
+	# 화염 단지
+	g = game()
+	g.gold = 5000
+	g.start_wave()
+	g.spawn_queue = []
+	es = _spawn_n(g, "armored", 2)
+	e = es[0]
+	var hp0 := e.hp
+	check("화염 단지 사용", g.use_item("firebomb", e.x, e.y))
+	check("즉시 큰 피해 (마법이라 방어 무시)", hp0 - e.hp >= float(g.item_def("firebomb").damage) - 0.01, hp0 - e.hp)
+	check("불바다 지역이 생김", g.zones.size() == 1 and g.zones[0].kind == "fire")
+	var hp1 := e.hp
+	run(g, 0.5)
+	check("불바다가 계속 태움", e.hp < hp1 or e.dead)
+
+	# 전투 북
+	g = game()
+	g.gold = 5000
+	var t := g.build("arrow", 4, 3)
+	var iv := float(g.tower_stats(t).interval)
+	g.start_wave()
+	check("전투 북 사용", g.use_item("drum"))
+	check("모든 타워 공격 속도 2배", near(float(g.tower_stats(t).interval), iv / 2.0, 0.01), [iv, g.tower_stats(t).interval])
+	run(g, float(g.item_def("drum").duration) + 0.2)
+	check("시간이 지나면 원래대로", near(float(g.tower_stats(t).interval), iv, 0.01))
+
+	# 왕국 포격
+	g = game()
+	g.gold = 5000
+	g.start_wave()
+	g.spawn_queue = []
+	check("적이 없으면 포격 안 함 (골드 그대로)", not g.use_item("bombard") and g.gold == 5000)
+	es = _spawn_n(g, "armored", 5)
+	var boss: TDGame.Enemy = _spawn_n(g, "boss", 1, 1.0)[0]
+	boss.duel_ready_at = 9999.0  # 보스전이 열리지 않게
+	var bd: Dictionary = g.item_def("bombard")
+	check("왕국 포격 사용", g.use_item("bombard"))
+	check("예고 동안은 아직 안 맞음", es.all(func(x): return not x.dead))
+	var gold_before := g.gold
+	var kills := []
+	run(g, float(bd.delay) + 0.1, func(gg, _i):
+		for ev in gg.events:
+			if ev.type == "kill":
+				kills.append(ev))
+	check("일반 적은 모두 쓰러짐", es.all(func(x): return x.dead))
+	check("보스는 체력 일부만 깎임", not boss.dead and near(boss.hp, boss.max_hp * (1.0 - float(bd.bossHpPct)), boss.max_hp * 0.05), [boss.hp, boss.max_hp])
+	check("포격으로 쓰러뜨린 적 골드는 절반", kills.size() >= 5 and kills.all(func(k): return k.gold == int(roundf(k.enemy.reward * float(bd.goldMult)))), kills.map(func(k): return k.gold))
+	check("처치 골드 배율은 포격 뒤 원래대로", g.kill_gold_mult == 1.0 and g.gold > gold_before)
+	g.item_ready["bombard"] = 0.0
+	_spawn_n(g, "grunt", 2)
+	check("두 번째 포격 (값 오름)", g.use_item("bombard") and g.item_uses.bombard == 2)
+	g.item_ready["bombard"] = 0.0
+	check("판당 최대 횟수를 넘으면 못 씀", not g.item_state("bombard").ok and g.item_state("bombard").left == 0)
+
+	# 스테이지별 허용 목록 · 보스전 · 골드 부족
+	g = game()
+	g.start_wave()
+	g.items_allowed = ["freeze"]
+	check("허용 목록에 없는 아이템은 못 씀", not g.item_allowed("firebomb") and not g.item_state("firebomb").ok and g.item_allowed("freeze"))
+	g.items_allowed = null
+	g.gold = 10
+	check("골드가 부족하면 못 씀", g.item_state("freeze").reason == "골드가 부족해요")
+	g.gold = 5000
+	g.duel = TDGame.Duel.new()
+	check("보스전 중에는 못 씀", not g.item_state("freeze").ok)
+	g.duel = null
+	g = game()
+	g.gold = 5000
+	g.start_wave()
+	g.use_item("drum")
+	check("새 판에서는 값·횟수 초기화", game().item_cost("drum") == int(g.item_def("drum").cost) and g.item_cost("drum") > int(g.item_def("drum").cost))
+	check("로그에 쓴 아이템 기록", g.cur_log != null and g.cur_log.items == ["drum"])
+
+
 func expedition() -> void:
 	print("미니 원정 지도")
 	var ex := Expedition.new(DATA, 7)
@@ -876,7 +989,9 @@ func stat_editor() -> void:
 	for g in SD.GROUPS:
 		if SD.items(d, g[0]).size() > 0:
 			groups.append(g[0])
-	check("그룹 7개 모두 항목이 있음", groups.size() == 7, groups)
+	check("그룹 8개 모두 항목이 있음 (상점 아이템 포함)", groups.size() == 8, groups)
+	var itf: Array = SD.fields(d, "items", "list/1")
+	check("상점 아이템: 값·쓸 때마다 값 증가·재사용이 보임", itf.any(func(x): return x.label == "비용") and itf.any(func(x): return x.label == "쓸 때마다 값 증가") and itf.any(func(x): return x.label == "재사용(초)"), itf.map(func(x): return x.label))
 	var f: Array = SD.fields(d, "towers", "arrow")
 	var labels := f.map(func(x): return x.label)
 	check("화살 타워: 단계별 피해·간격·사거리·비용이 보임", labels.has("1단계 · 피해") and labels.has("3단계 · 공격 간격(초)") and labels.has("2단계 · 비용"), labels)
