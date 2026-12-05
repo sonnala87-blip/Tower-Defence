@@ -220,6 +220,12 @@ var cards_on := false
 var cards: Array = []          # 고른 카드 id
 var card_offer: Array = []     # 지금 고를 수 있는 카드 (Dictionary)
 var card_rng := RandomNumberGenerator.new()
+var items_allowed = null       # 이 스테이지에서 살 수 있는 아이템 id (null = 전부, [] = 상점 없음)
+var item_uses := {}            # 상점 아이템 id -> 이번 판 사용 횟수
+var item_ready := {}           # 상점 아이템 id -> 다시 쓸 수 있는 시각
+var drum_until := 0.0          # 전투 북: 이 시각까지 모든 타워 공격 속도 drum_mult 배
+var drum_mult := 1.0
+var kill_gold_mult := 1.0      # 처치 골드 배율 (왕국 포격 중 0.5)
 var wave_limit := 0            # 0 = 맵의 웨이브 전부 (정찰대 습격은 5)
 
 
@@ -376,6 +382,127 @@ func pick_card(id: String) -> bool:
 	return true
 
 
+
+# ---------------- 전투 중 상점 (일회용 아이템) ----------------
+## data.items.list 의 아이템. 그 판에서 번 골드로 사서 바로 쓴다.
+## 쓸 때마다 값이 costStep 만큼 오르고(판마다 초기화), 아이템마다 재사용 대기가 있다.
+func item_list() -> Array:
+	return data.get("items", {}).get("list", [])
+
+
+func item_def(id: String) -> Dictionary:
+	for it in item_list():
+		if it.id == id:
+			return it
+	return {}
+
+
+func item_allowed(id: String) -> bool:
+	return items_allowed == null or (items_allowed as Array).has(id)
+
+
+func item_cost(id: String) -> int:
+	var it := item_def(id)
+	return int(num(it, "cost") + num(it, "costStep") * int(item_uses.get(id, 0)))
+
+
+## 상점 칸 표시용: { cost, uses, left(-1 = 제한 없음), cd(남은 재사용 초), cd_frac, ok, reason }
+func item_state(id: String) -> Dictionary:
+	var it := item_def(id)
+	var uses := int(item_uses.get(id, 0))
+	var max_uses := int(num(it, "maxUses"))
+	var cd := maxf(0.0, float(item_ready.get(id, 0.0)) - time)
+	var cost := item_cost(id)
+	var reason := ""
+	if it.is_empty():
+		reason = "없는 아이템"
+	elif not item_allowed(id):
+		reason = "이 스테이지에서는 못 써요"
+	elif result != null:
+		reason = "끝난 판"
+	elif max_uses > 0 and uses >= max_uses:
+		reason = "이번 판에서 다 썼어요"
+	elif duel != null:
+		reason = "보스전 중에는 못 써요"
+	elif phase != "wave":
+		reason = "웨이브 중에만 써요"
+	elif cd > 0:
+		reason = "재사용 대기 %d초" % ceili(cd)
+	elif gold < cost:
+		reason = "골드가 부족해요"
+	var cdt := num(it, "cooldown")
+	return {"cost": cost, "uses": uses, "left": (max_uses - uses) if max_uses > 0 else -1, "cd": cd,
+		"cd_frac": (cd / cdt) if cdt > 0 else 0.0, "ok": reason == "", "reason": reason}
+
+
+## 아이템 사서 쓰기. 자리를 고르는 아이템(target "area")은 x, y 에 쓴다. 성공하면 true
+func use_item(id: String, x: float = 0.0, y: float = 0.0) -> bool:
+	var st := item_state(id)
+	if not st.ok:
+		return false
+	var it := item_def(id)
+	var r := num(it, "radius")
+	match str(it.id):
+		"freeze":
+			for e in enemies_near(x, y, r, true):
+				stun(e, num(it, "bossFreeze") if e.boss else num(it, "freeze"), true)
+				damage(e, num(it, "damage"), "magic")
+		"firebomb":
+			area_damage(x, y, r, num(it, "damage"), "magic", true)
+			var z := Zone.new()
+			z.uid = next_uid()
+			z.kind = "fire"
+			z.x = x
+			z.y = y
+			z.r = r
+			z.dps = num(it, "dps")
+			z.until = time + num(it, "duration")
+			zones.append(z)
+			emit({"type": "zone", "kind": "fire", "x": x, "y": y, "r": r, "dur": num(it, "duration")})
+			emit({"type": "explode", "x": x, "y": y, "r": r, "color": Color("ff7043"), "big": true})
+		"drum":
+			drum_until = maxf(drum_until, time + num(it, "duration"))
+			drum_mult = maxf(1.0, num(it, "atkSpeedMult", 2.0))
+			x = cols / 2.0
+			y = rows / 2.0
+			r = maxf(cols, rows)
+		"bombard":
+			if enemies.is_empty():
+				return false
+			# 예고 뒤 적마다 한 발씩 (그때 맵에 있는 적 전부)
+			var delay := num(it, "delay")
+			pending.append({"at": time + delay, "kind": "bombard", "item": it})
+			for e in enemies:
+				emit({"type": "bombardMark", "x": e.x, "y": e.y, "delay": delay})
+			x = cols / 2.0
+			y = rows / 2.0
+			r = maxf(cols, rows)
+		_:
+			return false
+	gold -= st.cost
+	item_uses[id] = st.uses + 1
+	item_ready[id] = time + num(it, "cooldown")
+	if cur_log != null:
+		cur_log.items.append(id)
+	emit({"type": "ability", "tower": null, "item": true, "id": "item_" + str(it.id), "name": it.name, "x": x, "y": y, "r": r,
+		"dur": num(it, "freeze") if it.id == "freeze" else num(it, "duration"), "cost": st.cost})
+	return true
+
+
+## 왕국 포격이 떨어짐: 일반 적은 최대 체력 hpPct, 보스는 bossHpPct 만큼 (방어 무시)
+func _land_bombard(it: Dictionary) -> void:
+	kill_gold_mult = num(it, "goldMult", 1.0)
+	for e in enemies.duplicate():
+		if e.dead:
+			continue
+		var amt: float = e.max_hp * (num(it, "bossHpPct") if e.boss else num(it, "hpPct"))
+		e.hp -= amt
+		emit({"type": "explode", "x": e.x, "y": e.y, "r": 0.6, "color": Color("ef5350")})
+		if e.hp <= 0:
+			kill_enemy(e)
+	kill_gold_mult = 1.0
+
+
 func is_path(tx: int, ty: int) -> bool:
 	return path_set.has(Vector2i(tx, ty))
 
@@ -464,7 +591,8 @@ func tower_stats(t: Tower) -> Dictionary:
 	var a := aura_at(t.x, t.y, t.uid)
 	s.aura = a
 	if s.has("interval"):
-		s.interval = snappedf(num(s, "interval") / (1.0 + a.atk_speed) / (2.0 if a.haste else 1.0), 0.001)
+		var fast := maxf(2.0 if a.haste else 1.0, drum_mult if drum_until > time else 1.0)
+		s.interval = snappedf(num(s, "interval") / (1.0 + a.atk_speed) / fast, 0.001)
 	if s.has("damage"):
 		s.damage = num(s, "damage") * (1.0 + a.dmg + a.star)
 	if s.has("range") and a.range > 0:
@@ -727,7 +855,7 @@ func start_wave() -> bool:
 	var tw := []
 	for t in towers:
 		tw.append((t.special if t.special != "" else t.type) + ("" if t.special != "" else " Lv%d" % t.level))
-	cur_log = {"wave": wave_index, "gold_start": gold, "lives_start": lives, "lives_lost": 0, "towers": tw, "cat_deaths": 0}
+	cur_log = {"wave": wave_index, "gold_start": gold, "lives_start": lives, "lives_lost": 0, "towers": tw, "cat_deaths": 0, "items": []}
 	emit({"type": "waveStart", "wave": wave_index})
 	# 생선 가게: 웨이브 시작마다 골드
 	var fish_gold := 0
@@ -806,7 +934,7 @@ func kill_enemy(e: Enemy) -> void:
 		var s := raw_stats(t)
 		if dist(t.x, t.y, e.x, e.y) <= num(s, "range") + 0.01:
 			mult = maxf(mult, (1.0 + num(s, "goldBonus")) * num(s.ability, "goldMult"))
-	var g := int(roundf(e.reward * mult))
+	var g := int(roundf(e.reward * mult * kill_gold_mult))
 	gold += g
 	if e.blocked_by != null:
 		release(e)
@@ -1404,7 +1532,9 @@ func run_pending() -> void:
 		return
 	pending = pending.filter(func(p): return p.at > now)
 	for p in due:
-		if p.kind == "area":
+		if p.kind == "bombard":
+			_land_bombard(p.item)
+		elif p.kind == "area":
 			area_damage(p.x, p.y, p.r, p.dmg, p.dmg_type, p.air, p.fx)
 			emit({"type": "explode", "x": p.x, "y": p.y, "r": p.r, "color": Color("d7ccc8") if p.vis == "arrows" else Color("ffab40"), "arrows": p.vis == "arrows"})
 		elif p.kind == "meteor":
@@ -2187,7 +2317,7 @@ func log_text() -> String:
 	var res := "진행 중"
 	if result != null:
 		res = ("승리 ★%d" % result.stars) if result.win else "패배"
-	var lines := ["맵: %s | 결과: %s" % [map.name, res], "웨이브\t시작골드\t시작생명\t잃은생명\t고양이사망\t타워"]
+	var lines := ["맵: %s | 결과: %s" % [map.name, res], "웨이브\t시작골드\t시작생명\t잃은생명\t고양이사망\t타워\t아이템"]
 	for l in log:
-		lines.append("%d\t%d\t%d\t%d\t%d\t%s" % [l.wave, l.gold_start, l.lives_start, l.lives_lost, l.cat_deaths, " / ".join(l.towers)])
+		lines.append("%d\t%d\t%d\t%d\t%d\t%s\t%s" % [l.wave, l.gold_start, l.lives_start, l.lives_lost, l.cat_deaths, " / ".join(l.towers), " ".join(l.get("items", []))])
 	return "\n".join(lines)

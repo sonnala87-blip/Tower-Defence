@@ -52,6 +52,9 @@ var roster: HBoxContainer
 var roster_bg: Panel
 var cards := {}
 var cat_card: TowerCard
+var item_cards := {}            # 전투 중 상점: 아이템 id -> TowerCard
+var shop_sep: Control
+var armed_item := ""            # 자리를 고르려고 집어 든 아이템 (또는 확인을 기다리는 아이템)
 var hint: Label
 var toast_l: Label
 var toast_t := 0.0
@@ -125,9 +128,9 @@ func _ready() -> void:
 
 
 func _intro_text() -> String:
-	var t := "길 옆 풀밭에 타워를 지어 마을을 지켜요.\n타워는 3단계까지 올린 뒤 특화 타워로 전직해요.\n영웅 고양이는 언제든 끌어서 옮길 수 있어요.\n보스가 고양이와 마주치면 보스전! 고양이를 직접 조작해요."
+	var t := "길 옆 풀밭에 타워를 지어 마을을 지켜요.\n타워는 3단계까지 올린 뒤 특화 타워로 전직해요.\n영웅 고양이는 언제든 끌어서 옮길 수 있어요.\n보스가 고양이와 마주치면 보스전! 고양이를 직접 조작해요.\n웨이브 중에는 오른쪽 아래 상점에서 골드로 아이템을 사서 바로 써요."
 	if not Build.is_touch():
-		t += "\nPC: 1~6 타워, C 고양이, Space 웨이브 시작"
+		t += "\nPC: 1~6 타워, C 고양이, Q W E R 상점 아이템, Space 웨이브 시작"
 	return t
 
 
@@ -223,6 +226,28 @@ func _build_ui() -> void:
 	cat_card.moved.connect(func(_c, p): _pointer_move(p, true))
 	cat_card.up.connect(func(_c, p): _pointer_up(p))
 	roster.add_child(cat_card)
+
+	# ---- 전투 중 상점 (일회용 아이템, 그 판에서 번 골드로 삼) ----
+	shop_sep = VBoxContainer.new()
+	shop_sep.alignment = BoxContainer.ALIGNMENT_CENTER
+	shop_sep.custom_minimum_size = Vector2(34, 0)
+	shop_sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sep_l := UIKit.label("상\n점", 13, UIKit.GOLD)
+	sep_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sep_l.tooltip_text = "전투 중 상점: 웨이브 중에 골드로 사서 바로 써요"
+	sep_l.mouse_filter = Control.MOUSE_FILTER_PASS
+	shop_sep.add_child(sep_l)
+	roster.add_child(shop_sep)
+	for it in DATA.get("items", {}).get("list", []):
+		var ic := TowerCard.new()
+		ic.setup("item:" + str(it.id), it.name, "%dG" % int(it.cost), Color(it.color), str(it.get("key", "")))
+		ic.custom_minimum_size = Vector2(84, 84)
+		ic.tooltip_text = it.desc
+		ic.down.connect(_on_card_down)
+		ic.moved.connect(func(_c, p): _pointer_move(p, true))
+		ic.up.connect(func(_c, p): _pointer_up(p))
+		roster.add_child(ic)
+		item_cards[str(it.id)] = ic
 
 	# ---- 선택 패널 ----
 	panel = PanelContainer.new()
@@ -551,6 +576,7 @@ func new_game(map_id: String = "", opts: Dictionary = {}) -> void:
 	_apply_opts()
 	set_duel_ui(false)
 	armed = ""
+	armed_item = ""
 	selected = {}
 	_cancel_drag()
 	hide_panel()
@@ -661,8 +687,87 @@ func update_hud() -> void:
 	cat_card.armed = selected.get("kind") == "cat"
 	cat_card.cost_label.text = ("부활 %d초" % ceili(c.respawn_at - game.time)) if c.dead else ("체력 %d/%d" % [ceili(c.hp), int(c.max_hp)])
 	cat_card.poor = c.dead
+	_update_shop()
 	if not selected.is_empty():
 		refresh_panel()
+
+
+## 상점 칸: 값(쓸수록 오름), 재사용 대기, 남은 횟수, 이 스테이지에서 쓸 수 있는지
+func _update_shop() -> void:
+	var any := false
+	for id in item_cards:
+		var ic: TowerCard = item_cards[id]
+		ic.visible = game.item_allowed(id)
+		any = any or ic.visible
+		var st := game.item_state(id)
+		if st.left == 0:
+			ic.cost_label.text = "다 씀"
+		elif st.cd > 0:
+			ic.cost_label.text = "%d초" % ceili(st.cd)
+		else:
+			ic.cost_label.text = ("%dG" % st.cost) + (" ×%d" % st.left if st.left > 0 else "")
+		ic.poor = game.gold < st.cost or st.left == 0
+		if st.cd > 0 and st.left != 0:
+			ic.cost_label.add_theme_color_override("font_color", UIKit.MUTED)
+		ic.cd_frac = st.cd_frac
+		ic.armed = armed_item == id
+	shop_sep.visible = any
+	if armed_item != "" and not game.item_state(armed_item).ok:
+		_disarm_item()
+
+
+func _item_target(id: String) -> String:
+	return str(game.item_def(id).get("target", "none"))
+
+
+func _disarm_item() -> void:
+	if armed_item != "":
+		armed_item = ""
+		view.hide_overlay()
+
+
+## 아이템 칸을 누름 (탭/단축키). 자리 고르는 아이템은 집어 들고, 바로 쓰는 아이템은 씀 (왕국 포격은 한 번 더 눌러 확인)
+func _item_pressed(id: String) -> void:
+	var st := game.item_state(id)
+	if not st.ok:
+		toast(st.reason)
+		_disarm_item()
+		update_hud()
+		return
+	armed = ""
+	hide_panel()
+	var it := game.item_def(id)
+	match _item_target(id):
+		"area":
+			if armed_item == id:
+				_disarm_item()
+			else:
+				armed_item = id
+				toast("%s: 쓸 자리를 누르세요" % it.name)
+		"all":
+			if armed_item == id:
+				_disarm_item()
+				_use_item(id)
+			else:
+				armed_item = id
+				toast("%s %dG: 한 번 더 누르면 발사" % [it.name, st.cost])
+		_:
+			_disarm_item()
+			_use_item(id)
+	update_hud()
+
+
+func _use_item(id: String, x: float = 0.0, y: float = 0.0) -> bool:
+	var st := game.item_state(id)
+	if game.use_item(id, x, y):
+		hide_hint()
+		if _item_target(id) == "all":
+			toast("%s 발사! 잠시 뒤 떨어져요" % game.item_def(id).name)
+		update_hud()
+		return true
+	toast(st.reason if st.reason != "" else "맵에 적이 없어요")
+	update_hud()
+	return false
 
 
 func start_wave() -> void:
@@ -688,7 +793,10 @@ func toast(text: String) -> void:
 	toast_l.text = text
 	toast_l.visible = true
 	toast_l.reset_size()
-	toast_l.position.x = -toast_l.size.x / 2
+	# 가운데 기준(앵커)에서 좌우로 반씩 (position 은 부모 기준 좌표라 쓰면 왼쪽으로 밀림)
+	var w := toast_l.size.x
+	toast_l.offset_left = -w / 2
+	toast_l.offset_right = w / 2
 	toast_t = 1.2
 
 
@@ -911,6 +1019,8 @@ func _on_card_down(card: TowerCard, pos: Vector2) -> void:
 		return
 	if card.kind == "cat":
 		drag = {"mode": "cat", "start": pos, "started": false, "from_card": true}
+	elif card.kind.begins_with("item:"):
+		drag = {"mode": "item", "id": card.kind.substr(5), "start": pos, "started": false}
 	else:
 		drag = {"mode": "build", "type": card.kind, "start": pos, "started": false}
 
@@ -926,6 +1036,13 @@ func _pointer_down(pos: Vector2) -> void:
 	var p := view.pick(pos)
 	if p.is_empty():
 		return
+	if armed_item != "":
+		var aid := armed_item
+		if _item_target(aid) == "area" and game.in_bounds(p.tx, p.ty):
+			_disarm_item()
+			_use_item(aid, p.x, p.y)
+			return
+		_disarm_item()  # 확인 대기 중인 아이템은 땅을 누르면 취소
 	if _cat_near(p):
 		drag = {"mode": "cat", "start": pos, "started": false, "from_card": false}
 		return
@@ -971,6 +1088,11 @@ func _pointer_move(pos: Vector2, pressed: bool) -> void:
 		return
 	if drag.is_empty():
 		# 마우스로 타워를 고른 상태: 칸 위에 올리면 미리보기
+		if armed_item != "" and not pressed and _item_target(armed_item) == "area":
+			var ip := view.pick(pos)
+			if not ip.is_empty():
+				view.show_overlay(ip.x, ip.y, float(game.item_def(armed_item).radius), game.in_bounds(ip.tx, ip.ty))
+			return
 		if armed != "" and not pressed:
 			var hp := view.pick(pos)
 			if not hp.is_empty():
@@ -985,6 +1107,15 @@ func _pointer_move(pos: Vector2, pressed: bool) -> void:
 			toast("골드가 부족해요")
 			drag = {}
 			return
+		if drag.mode == "item":
+			var ist := game.item_state(drag.id)
+			if _item_target(drag.id) != "area" or not ist.ok:
+				if not ist.ok:
+					toast(ist.reason)
+				drag = {}
+				return
+			_disarm_item()
+			hide_panel()
 		if drag.mode == "cat" and game.cat.dead:
 			toast("고양이가 부활 중이에요")
 			drag = {}
@@ -1001,7 +1132,9 @@ func _pointer_move(pos: Vector2, pressed: bool) -> void:
 	if p.is_empty():
 		return
 	drag.tile = p
-	if drag.mode == "build":
+	if drag.mode == "item":
+		view.show_overlay(p.x, p.y, float(game.item_def(drag.id).radius), game.in_bounds(p.tx, p.ty))
+	elif drag.mode == "build":
 		drag.ghost.position = Vector3(p.tx + 0.5, 0.1, p.ty + 0.5)
 		view.show_overlay(p.tx + 0.5, p.ty + 0.5, _build_range(drag.type), game.can_build_at(p.tx, p.ty), {}, p)
 	else:
@@ -1018,6 +1151,9 @@ func _pointer_up(_pos: Vector2, cancelled: bool = false) -> void:
 		# 탭
 		if d.mode == "tower":
 			select({"kind": "tower", "uid": d.uid})
+		elif d.mode == "item":
+			_item_pressed(d.id)
+			return
 		elif d.mode == "cat":
 			if selected.get("kind") == "cat" and d.from_card:
 				hide_panel()
@@ -1025,6 +1161,7 @@ func _pointer_up(_pos: Vector2, cancelled: bool = false) -> void:
 				select({"kind": "cat"})
 		elif game.can_afford(d.type):
 			armed = "" if armed == d.type else d.type
+			_disarm_item()
 			hide_panel()
 			if armed != "":
 				toast("지을 칸을 누르세요")
@@ -1037,7 +1174,10 @@ func _pointer_up(_pos: Vector2, cancelled: bool = false) -> void:
 	view.hide_overlay()
 	var t: Dictionary = d.get("tile", {})
 	if not cancelled and not t.is_empty():
-		if d.mode == "build":
+		if d.mode == "item":
+			if game.in_bounds(t.tx, t.ty):
+				_use_item(d.id, t.x, t.y)
+		elif d.mode == "build":
 			var nt := game.build(d.type, t.tx, t.ty)
 			if nt != null:
 				select({"kind": "tower", "uid": nt.uid})
@@ -1101,10 +1241,17 @@ func _on_key(ev: InputEventKey) -> void:
 		if str(DATA.towers[type].key) == name:
 			if game.can_afford(type):
 				armed = "" if armed == type else type
+				_disarm_item()
 				hide_panel()
 				update_hud()
 			else:
 				toast("골드가 부족해요")
+			return
+	for it in DATA.get("items", {}).get("list", []):
+		if str(it.get("key", "")).to_lower() == name and item_cards.has(str(it.id)) and item_cards[str(it.id)].visible:
+			_item_pressed(str(it.id))
+			if armed_item != "" and _item_target(armed_item) == "area":
+				_pointer_move(get_viewport().get_mouse_position(), false)
 			return
 	match kc:
 		KEY_SPACE:
@@ -1121,6 +1268,7 @@ func _on_key(ev: InputEventKey) -> void:
 				game.upgrade(selected.uid)
 				update_hud()
 		KEY_ESCAPE:
+			_disarm_item()
 			armed = ""
 			hide_panel()
 			update_hud()
@@ -1158,6 +1306,7 @@ func set_duel_ui(on: bool) -> void:
 	roster_bg.visible = not on
 	if on:
 		armed = ""
+		_disarm_item()
 		hide_panel()
 		_cancel_drag()
 		hide_hint()

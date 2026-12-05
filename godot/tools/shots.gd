@@ -5,6 +5,7 @@ extends SceneTree
 ##   godot --path . -s res://tools/shots.gd -- --size=1920x1080 --tag=pc
 ##   godot --path . -s res://tools/shots.gd -- --size=2400x1080 --tag=mobile --touch
 ## 장면: start(시작 화면), plan(타워 짓고 웨이브 진행 + 타워 선택), duel(보스전),
+##       shop(전투 중 상점: 얼음 결정 겨누기), bombard(왕국 포격 예고),
 ##       card(전장 카드 고르기), result(원정 결과 화면 남은 진행), map(원정 지도), merchant(상인)
 
 const STEP := 1.0 / 60.0
@@ -47,8 +48,9 @@ func advance(sec: float) -> void:
 		main.game.update(STEP)
 		if i % 6 == 5:
 			main.paused = true
-			main.handle_events(main.game.drain_events())
-			main.view.sync(main.game, STEP * 6, [])
+			var evs: Array = main.game.drain_events()
+			main.handle_events(evs)
+			main.view.sync(main.game, STEP * 6, evs)
 			await process_frame
 	main.update_hud()
 
@@ -105,6 +107,45 @@ func _run() -> void:
 		main.refresh_duel_ui()
 	if want("duel"):
 		await shot("duel")
+
+	# 전투 중 상점: 웨이브 4, 전투 북·화염 단지를 쓰고 얼음 결정을 겨누는 중
+	main.new_game("plains")
+	g = main.game
+	g.gold += 900
+	build_best("arrow")
+	build_best("barracks")
+	build_best("magic")
+	build_best("cannon")
+	g.wave_index = 3
+	main.start_wave()
+	await advance(9.0)
+	main._item_pressed("drum")
+	var tgt: Dictionary = g.densest(8, 4.5, 20, 1.2, false)
+	if not tgt.is_empty():
+		main._use_item("firebomb", tgt.x, tgt.y)
+	await advance(0.4)
+	main._item_pressed("freeze")
+	var lead: TDGame.Enemy = null
+	for e in g.enemies:
+		if lead == null or e.d > lead.d:
+			lead = e
+	if lead != null:
+		main._pointer_move(main.view.to_screen(lead.x, lead.y), false)
+	main.update_hud()
+	await frames(3)
+	if only == "" or only == "shop":
+		await shot("shop")
+	if lead != null:
+		main._use_item("freeze", lead.x, lead.y)
+	main._disarm_item()
+	await advance(1.0)
+	# 왕국 포격: 한 번 눌러 확인 문구 → 한 번 더 눌러 발사, 예고 중 장면
+	main._item_pressed("bombard")
+	main._item_pressed("bombard")
+	await advance(0.6)
+	if only == "" or only == "bombard":
+		await shot("bombard")
+	await advance(1.0)
 
 	# 전장 카드: 5웨이브를 막은 순간
 	main.new_game("plains")

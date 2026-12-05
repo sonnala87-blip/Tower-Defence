@@ -45,6 +45,7 @@ var view_size := Vector2(1280, 720)
 var hud_top := 56.0
 var hud_bottom := 96.0
 var map_model: Node3D
+var drum_fx_t := 0.0            # 전투 북 동안 타워 발밑 고리 간격
 
 
 func setup(p_data: Dictionary, p_assets: TDAssets) -> void:
@@ -736,6 +737,13 @@ func sync(game: TDGame, dt: float, events: Array) -> void:
 	var t := time
 	for ev in events:
 		_on_event(game, ev)
+	# 전투 북: 타워마다 금색 고리가 둥둥
+	if game.drum_until > game.time:
+		drum_fx_t -= dt
+		if drum_fx_t <= 0:
+			drum_fx_t = 0.5
+			for tw in game.towers:
+				ring(tw.x, tw.y, 0.8, 0xffca28, 0.45)
 
 	# 타워
 	var alive := {}
@@ -1225,6 +1233,15 @@ func _on_event(game: TDGame, ev: Dictionary) -> void:
 			for u in ev.units:
 				if not sprite_fx("fx.heal", u.x, u.y, 0.45):
 					burst(u.x, u.y, 0x76ff03, 0.45, 0.4)
+		"bombardMark":
+			# 왕국 포격 예고: 빨간 표시 + 하늘에서 떨어지는 포탄
+			disc(ev.x, ev.y, 0.55, 0xef5350, ev.delay, 0.55)
+			ring(ev.x, ev.y, 0.55, 0xff1744, ev.delay)
+			var sh := art.part(TDArt.sphere(0.16, 10, 8), 0x37474f, 0.05)
+			var bx: float = ev.x
+			var by: float = ev.y
+			add_fx(sh, ev.delay, func(k, _d):
+				sh.position = Vector3(bx, 5.0 * (1 - k * k) + 0.2, by))
 		"rockBreak":
 			burst(ev.unit.x, ev.unit.y, 0x8d6e63, 0.3, 1.6)
 		"catMove":
@@ -1283,6 +1300,20 @@ func _on_ability(ev: Dictionary) -> void:
 		"resonance":
 			ring(x, y, r, 0xb39ddb, 0.8, 0.3)
 			pillar(x, y, 0xd1c4e9, 0.25, 0.6)
+		# 전투 중 상점 아이템
+		"item_freeze":
+			disc(x, y, r, 0xe1f5fe, ev.dur, 0.55)
+			ring(x, y, r, 0x4fc3f7, 0.7)
+			burst(x, y, 0xb3e5fc, 0.6, 1.6)
+		"item_firebomb":
+			ring(x, y, r, 0xff7043, 0.5)
+		"item_drum":
+			for k in tower_m:
+				var tm: TDModels.Model = tower_m[k]
+				ring(tm.root.position.x, tm.root.position.z, 0.9, 0xffca28, 0.6)
+				pillar(tm.root.position.x, tm.root.position.z, 0xffe082, 0.25, 0.5)
+		"item_bombard":
+			pass  # 적마다 bombardMark 예고
 
 
 func clear_units() -> void:

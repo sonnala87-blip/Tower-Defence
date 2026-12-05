@@ -22,6 +22,11 @@ var poor := false:
 		cost_label.add_theme_color_override("font_color", UIKit.BAD if v else (UIKit.GOOD if kind == "cat" else UIKit.ACCENT))
 		queue_redraw()
 var icon_tex: Texture2D
+var cd_frac := 0.0:     # 상점 아이템 재사용 대기 (1 = 막 씀, 0 = 준비됨)
+	set(v):
+		if absf(v - cd_frac) > 0.004 or (v == 0.0) != (cd_frac == 0.0):
+			cd_frac = v
+			queue_redraw()
 
 
 func setup(p_kind: String, p_name: String, p_cost: String, p_color: Color, p_key: String) -> void:
@@ -68,8 +73,43 @@ func _draw() -> void:
 	var c := Vector2(size.x / 2, 26)
 	if icon_tex != null:
 		draw_texture_rect(icon_tex, Rect2(c - Vector2(18, 18), Vector2(36, 36)), false)
-		return
-	_icon(c)
+	elif kind.begins_with("item:"):
+		_item_icon(c, kind.substr(5))
+	else:
+		_icon(c)
+	if cd_frac > 0:
+		# 재사용 대기: 위에서부터 어둡게 덮고 아래로 걷힘
+		draw_style_box(UIKit.box(Color(0, 0, 0, 0.55), Color(0, 0, 0, 0), 12, 0, 0), Rect2(Vector2.ZERO, Vector2(size.x, size.y * cd_frac)))
+
+
+## 상점 아이템 그림
+func _item_icon(c: Vector2, id: String) -> void:
+	match id:
+		"freeze":
+			for i in 3:
+				var a := i * PI / 3
+				var d := Vector2(cos(a), sin(a)) * 13
+				draw_line(c - d, c + d, Color("b3e5fc"), 3)
+			draw_circle(c, 5, Color("4fc3f7"))
+		"firebomb":
+			draw_circle(c + Vector2(0, 4), 11, Color("6d4c41"))
+			draw_rect(Rect2(c + Vector2(-4, -11), Vector2(8, 6)), Color("8d6e63"))
+			draw_colored_polygon([c + Vector2(-5, -11), c + Vector2(5, -11), c + Vector2(1, -20)], Color("ff7043"))
+			draw_circle(c + Vector2(0, 4), 5, Color("ff9800"))
+		"drum":
+			draw_set_transform(c + Vector2(0, -5), 0, Vector2(1, 0.4))
+			draw_circle(Vector2.ZERO, 13, Color("ffe0b2"))
+			draw_set_transform(Vector2.ZERO)
+			draw_rect(Rect2(c + Vector2(-13, -5), Vector2(26, 16)), Color("c62828"))
+			draw_line(c + Vector2(-13, -5), c + Vector2(13, 11), Color("ffca28"), 2)
+			draw_line(c + Vector2(13, -5), c + Vector2(-13, 11), Color("ffca28"), 2)
+		"bombard":
+			draw_circle(c + Vector2(0, 2), 12, Color("37474f"))
+			draw_circle(c + Vector2(-4, -2), 3, Color("90a4ae"))
+			draw_line(c + Vector2(6, -8), c + Vector2(11, -15), Color("bcaaa4"), 2)
+			draw_circle(c + Vector2(12, -16), 3, Color("ff7043"))
+		_:
+			draw_circle(c, 10, color)
 
 
 ## 카드 그림 (HTML 판 CSS 그림과 같은 모양)

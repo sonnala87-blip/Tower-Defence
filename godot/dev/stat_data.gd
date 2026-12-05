@@ -13,6 +13,7 @@ const GROUPS := [
 	["units", "유닛·고양이", "units"],
 	["duel", "보스전", "duel"],
 	["cards", "전장 카드", "cards"],
+	["items", "상점 아이템", "items"],
 ]
 
 const NAMES := {
@@ -37,6 +38,8 @@ const NAMES := {
 	"width": "폭", "distance": "거리", "time": "시간(초)", "amount": "양", "pct": "비율", "cap": "최대", "threshold": "기준",
 	"ticks": "횟수", "intro": "등장 연출(초)", "guardCut": "방어 시 피해 감소", "reach": "닿는 거리", "spread": "퍼짐",
 	"retriggerDelay": "재발동(초)", "hpPct": "체력 비율", "shells": "포탄 수", "rockHits": "바위 수",
+	"costStep": "쓸 때마다 값 증가", "maxUses": "판당 최대 횟수(0=무제한)", "bossFreeze": "보스 빙결(초)",
+	"bossHpPct": "보스 체력 비율", "delay": "예고(초)", "atkSpeedMult": "공격 속도 배율",
 }
 
 
@@ -46,7 +49,7 @@ static func items(data: Dictionary, group: String) -> Array:
 	var out := []
 	if group == "economy":
 		return [{"key": "", "name": "경제"}]
-	if group == "cards":
+	if group == "cards" or group == "items":
 		for i in (g.list as Array).size():
 			out.append({"key": "list/%d" % i, "name": g.list[i].name})
 		return out

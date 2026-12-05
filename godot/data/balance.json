@@ -1643,6 +1643,73 @@
    }
   ]
  },
+ "items": {
+  "note": "전투 중 상점: 그 판에서 번 골드로 사는 일회용 아이템. 쓸 때마다 값이 costStep 만큼 오르고(판마다 초기화), 재사용 대기가 있음. maxUses 0 = 제한 없음.",
+  "list": [
+   {
+    "id": "freeze",
+    "name": "얼음 결정",
+    "key": "Q",
+    "color": "#4fc3f7",
+    "target": "area",
+    "desc": "고른 자리의 적(공중 포함)을 얼림. 보스는 짧게만 얼어요.",
+    "cost": 60,
+    "costStep": 30,
+    "cooldown": 12,
+    "maxUses": 0,
+    "radius": 1.5,
+    "freeze": 3.5,
+    "bossFreeze": 1,
+    "damage": 10
+   },
+   {
+    "id": "firebomb",
+    "name": "화염 단지",
+    "key": "W",
+    "color": "#ff7043",
+    "target": "area",
+    "desc": "고른 자리에 큰 피해 + 3초간 불바다. 뭉친 적에 좋아요.",
+    "cost": 90,
+    "costStep": 30,
+    "cooldown": 10,
+    "maxUses": 0,
+    "radius": 1.2,
+    "damage": 120,
+    "dps": 25,
+    "duration": 3
+   },
+   {
+    "id": "drum",
+    "name": "전투 북",
+    "key": "E",
+    "color": "#ffca28",
+    "target": "none",
+    "desc": "모든 타워 공격 속도 2배 (지원 타워 가속과는 겹치지 않음).",
+    "cost": 120,
+    "costStep": 60,
+    "cooldown": 30,
+    "maxUses": 0,
+    "atkSpeedMult": 2,
+    "duration": 8
+   },
+   {
+    "id": "bombard",
+    "name": "왕국 포격",
+    "key": "R",
+    "color": "#ef5350",
+    "target": "all",
+    "desc": "잠시 뒤 맵 전체에 포탄. 일반 적은 모두 쓰러지고 보스는 체력 일부만 깎여요. 쓰러뜨린 적의 골드는 절반.",
+    "cost": 300,
+    "costStep": 200,
+    "cooldown": 60,
+    "maxUses": 2,
+    "delay": 1.2,
+    "hpPct": 1,
+    "bossHpPct": 0.12,
+    "goldMult": 0.5
+   }
+  ]
+ },
  "expedition": {
   "name": "펠리시아 외곽 원정",
   "nodes": [
