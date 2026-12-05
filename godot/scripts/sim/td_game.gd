@@ -205,6 +205,7 @@ var zones: Array = []
 var pending: Array = []
 var spawn_queue: Array = []
 var wave_time := 0.0
+var wave_total := 0             # 이번 웨이브에 나오는 적 수 (화면 위 진행 막대용)
 var time := 0.0
 var events: Array = []
 var result = null              # { win, stars } 또는 null
@@ -872,6 +873,24 @@ func move_cat(x: float, y: float) -> bool:
 
 
 # ---------------- 웨이브 ----------------
+## 이번 웨이브에서 아직 남은 적 (안 나온 적 + 살아 있는 적)
+func wave_left() -> int:
+	var n := spawn_queue.size()
+	for e in enemies:
+		if not e.dead and not e.leaked:
+			n += 1
+	return n
+
+
+## 지금 맵에 살아 있는 보스 (체력이 가장 많이 남은 보스, 없으면 null)
+func live_boss() -> Enemy:
+	var best: Enemy = null
+	for e in enemies:
+		if e.boss and not e.dead and not e.leaked and (best == null or e.hp > best.hp):
+			best = e
+	return best
+
+
 func early_bonus() -> int:
 	if phase != "prep" or prep_timer == null:
 		return 0
@@ -901,6 +920,7 @@ func start_wave() -> bool:
 			n += 1
 	q.sort_custom(func(a, b): return a.t < b.t)
 	spawn_queue = q
+	wave_total = q.size()
 	var tw := []
 	for t in towers:
 		tw.append((t.special if t.special != "" else t.type) + ("" if t.special != "" else " Lv%d" % t.level))

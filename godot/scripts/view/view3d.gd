@@ -98,6 +98,7 @@ func build_board(game: TDGame) -> void:
 	var base := art.part(TDArt.box(cols + 0.6, 0.6, rows + 0.6), 0x6b4f3a, 0)
 	base.position = Vector3(cols / 2.0, -0.42, rows / 2.0)
 	board.add_child(base)
+	board.add_child(_meadow(game.map.id == "canyon"))
 
 	# 블렌더 맵 에셋: 디오라마 모델 > 바닥 그림 > 기본 타일
 	var map_id: String = game.map.id
@@ -125,20 +126,20 @@ func build_board(game: TDGame) -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
-		mm.mesh = TDArt.box(0.98, 0.2, 0.98)
+		mm.mesh = TDArt.box(0.92, 0.2, 0.92)
 		mm.instance_count = cols * rows
 		var n := 0
 		for x in range(cols):
 			for y in range(rows):
 				var on_path := game.is_path(x, y)
-				mm.set_instance_transform(n, Transform3D(Basis(), Vector3(x + 0.5, -0.16 if on_path else -0.1, y + 0.5)))
+				mm.set_instance_transform(n, Transform3D(Basis(), Vector3(x + 0.5, -0.18 if on_path else -0.1, y + 0.5)))
 				var c: Color
 				if on_path:
-					c = Color("e2c49a") if canyon else Color("e3c88f")
+					c = (Color("e9c07f") if (x + y) % 2 else Color("e2b673")) if canyon else (Color("f0cf8e") if (x + y) % 2 else Color("e8c380"))
 				elif canyon:
-					c = Color("95a95a") if (x + y) % 2 else Color("8a9e51")
+					c = Color("a3b863") if (x + y) % 2 else Color("97ad59")
 				else:
-					c = Color("8fd16a") if (x + y) % 2 else Color("84c95f")
+					c = Color("9ee06a") if (x + y) % 2 else Color("8fd45e")
 				mm.set_instance_color(n, c)
 				n += 1
 		var tiles := MultiMeshInstance3D.new()
@@ -162,13 +163,17 @@ func build_board(game: TDGame) -> void:
 			if edge:
 				o.scale = Vector3(1, 0.9 + (i % 3) * 0.25, 1)
 		else:
+			# 동글동글한 카툰 나무 (공 두 개)
 			o = Node3D.new()
-			var trunk := art.part(TDArt.cyl(0.08, 0.1, 0.3, 6), 0x795548, 0.1)
-			trunk.position.y = 0.15
-			var crown := art.part(TDArt.cone(0.36, 0.8, 6), 0x2e7d32, 0.06)
-			crown.position.y = 0.65
+			var trunk := art.part(TDArt.cyl(0.08, 0.11, 0.32, 6), 0x8d5a3b, 0.1)
+			trunk.position.y = 0.16
+			var crown := art.part(TDArt.sphere(0.36, 10, 7), 0x43a047, 0.06)
+			crown.position.y = 0.58
+			var top := art.part(TDArt.sphere(0.24, 10, 6), 0x66bb6a, 0.06)
+			top.position = Vector3(0.06, 0.86, 0.04)
 			o.add_child(trunk)
 			o.add_child(crown)
+			o.add_child(top)
 			o.position = Vector3(bx + 0.5, 0, by + 0.5)
 		o.add_child(art.shadow(0.35))
 		o.set_meta("blocker", true)
@@ -196,6 +201,26 @@ func build_board(game: TDGame) -> void:
 	castle.set_meta("blocker", true)
 	board.add_child(castle)
 	fit()
+
+
+## 보드 둘레 넓은 풀밭 (힉스필드 풀밭 그림, 없으면 단색)
+func _meadow(canyon: bool) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(cols + 140, rows + 140)
+	mi.mesh = pm
+	var tex: Texture2D = assets.icon("ground.meadow") if assets != null else null
+	if tex != null:
+		var sm := ShaderMaterial.new()
+		sm.shader = preload("res://shaders/meadow.gdshader")
+		sm.set_shader_parameter("tex", tex)
+		sm.set_shader_parameter("tiles", Vector2(pm.size.x / 9.0, pm.size.y / 5.0))
+		sm.set_shader_parameter("tint", Vector3(0.95, 0.85, 0.7) if canyon else Vector3(0.92, 0.95, 0.9))
+		mi.material_override = sm
+	else:
+		mi.material_override = art.basic(Color("c9b27a") if canyon else Color("86c95a"))
+	mi.position = Vector3(cols / 2.0, -0.72, rows / 2.0)
+	return mi
 
 
 # ======================================================================

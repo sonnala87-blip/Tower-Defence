@@ -330,12 +330,20 @@
   }
  },
  "icons": {
-  "tower.arrow": null,
-  "tower.barracks": null,
-  "tower.cannon": null,
-  "tower.magic": null,
-  "tower.trap": null,
-  "tower.support": null,
-  "unit.cat": null
+  "tower.arrow": "icons/tower_arrow.png",
+  "tower.barracks": "icons/tower_barracks.png",
+  "tower.cannon": "icons/tower_cannon.png",
+  "tower.magic": "icons/tower_magic.png",
+  "tower.trap": "icons/tower_trap.png",
+  "tower.support": "icons/tower_support.png",
+  "unit.cat": "icons/cat_hero.png",
+  "item.freeze": "icons/item_freeze.png",
+  "item.firebomb": "icons/item_firebomb.png",
+  "item.drum": "icons/item_drum.png",
+  "item.bombard": "icons/item_bombard.png",
+  "ui.coin": "icons/coin.png",
+  "ui.gem": "icons/gem.png",
+  "ui.heart": "icons/heart.png",
+  "ground.meadow": "icons/meadow.jpg"
  }
 }

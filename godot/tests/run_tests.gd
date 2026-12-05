@@ -37,6 +37,7 @@ func _init() -> void:
 	wave_editor()
 	map_editor()
 	assets()
+	toon_hud()
 	build_split()
 	print("테스트: %d 통과, %d 실패" % [pass_n, fail_n])
 	quit(1 if fail_n > 0 else 0)
@@ -793,6 +794,39 @@ func duel_random() -> void:
 
 
 # ---------------------------------------------------------------
+## G1e 카툰 화면: 위 웨이브 배너 내용, 아이콘 칸
+func toon_hud() -> void:
+	print("[카툰 화면 (웨이브 배너·아이콘)]")
+	var g := TDGame.new(DATA, "plains")
+	var b := WaveBanner.info(g)
+	check("배너: 시작 전 웨이브 0, 준비 표시", b.wave == "0" and b.timer == "준비" and not b.boss, b)
+	g.gold += 2000
+	g.build("arrow", 3, 2)
+	g.start_wave()
+	check("배너: 웨이브 시작하면 적 수를 셈", g.wave_total > 0 and g.wave_left() == g.wave_total, [g.wave_total, g.wave_left()])
+	b = WaveBanner.info(g)
+	check("배너: 웨이브 중 남은 적 막대 가득 + 시간 00:00", b.wave == "1" and is_equal_approx(b.ratio, 1.0) and b.timer == "00:00", b)
+	run(g, 30)
+	check("배너: 적이 줄면 막대도 줄어듦", g.wave_left() < g.wave_total and WaveBanner.info(g).ratio < 1.0, WaveBanner.info(g))
+	var boss := g.debug_spawn_boss()
+	b = WaveBanner.info(g)
+	check("배너: 보스가 있으면 보스 이름과 체력", b.boss and str(b.bar).begins_with(str(boss.def.name)) and b.ratio > 0.99, b)
+	boss.hp = boss.max_hp * 0.5
+	check("배너: 보스 체력 반이면 막대 반", is_equal_approx(WaveBanner.info(g).ratio, 0.5))
+	var M := GameDataScript.load_json("res://data/assets.json")
+	var want := ["ui.coin", "ui.gem", "ui.heart", "ground.meadow"]
+	for it in DATA.get("items", {}).get("list", []):
+		want.append("item." + str(it.id))
+	var icons: Dictionary = M.get("icons", {})
+	var missing := want.filter(func(k): return not icons.has(k))
+	check("아이콘 칸: 골드·보석·하트·풀밭·상점 아이템", missing.is_empty(), missing)
+	var no_file := []
+	for k in icons:
+		if icons[k] and not ResourceLoader.exists("res://assets/" + str(icons[k])):
+			no_file.append(k)
+	check("아이콘 파일이 실제로 있음", no_file.is_empty(), no_file)
+
+
 func assets() -> void:
 	print("[에셋 목록 (data/assets.json)]")
 	var M := GameDataScript.load_json("res://data/assets.json")

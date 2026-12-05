@@ -33,18 +33,20 @@ func setup(p_kind: String, p_name: String, p_cost: String, p_color: Color, p_key
 	kind = p_kind
 	color = p_color
 	key_text = p_key
-	custom_minimum_size = Vector2(96, 84)
+	custom_minimum_size = Vector2(86, 88)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	v.alignment = BoxContainer.ALIGNMENT_END
 	v.add_theme_constant_override("separation", 0)
-	v.offset_bottom = -6
+	v.offset_bottom = -5
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(v)
-	name_label = UIKit.label(p_name, 13)
+	name_label = UIKit.toon_label(p_name, 12, Color.WHITE, 4)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cost_label = UIKit.label(p_cost, 12, UIKit.ACCENT)
+	name_label.clip_text = true
+	cost_label = UIKit.toon_label(p_cost, 12, UIKit.ACCENT, 4)
+	cost_label.clip_text = true
 	cost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(name_label)
 	v.add_child(cost_label)
@@ -64,22 +66,45 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+## 카드 바탕 색: 타워는 타워 색, 고양이는 주황, 상점 아이템은 하늘색
+func body_color() -> Color:
+	if kind.begins_with("item:"):
+		return Color("5aa9e6")
+	return color.lerp(Color.WHITE, 0.15)
+
+
 func _draw() -> void:
-	var r := Rect2(Vector2.ZERO, size)
-	var bg := UIKit.box(Color(1, 1, 1, 0.14 if armed else 0.07), color if armed else UIKit.LINE, 12, 2, 0)
-	draw_style_box(bg, r)
+	var lift := -3.0 if armed else 0.0
+	var r := Rect2(Vector2(2, 2 + lift), size - Vector2(4, 6))
+	var body := body_color()
+	if poor:
+		body = body.lerp(Color("7a7a7a"), 0.65)
+	# 통통한 카드: 굵은 외곽선 + 아래 그림자, 안쪽 위는 밝게
+	var st := UIKit.toon_box(body, 14, 3, 0, UIKit.ACCENT if armed else UIKit.INK, 4)
+	if armed:
+		st.set_border_width_all(4)
+	draw_style_box(st, r)
+	draw_style_box(UIKit.box(Color(1, 1, 1, 0.28), Color(0, 0, 0, 0), 10, 0, 0), Rect2(r.position + Vector2(5, 4), Vector2(r.size.x - 10, r.size.y * 0.42)))
+	# 이름·값 자리 (아래 어두운 띠)
+	draw_style_box(UIKit.box(Color(UIKit.INK, 0.55), Color(0, 0, 0, 0), 10, 0, 0), Rect2(Vector2(r.position.x + 4, r.end.y - 34), Vector2(r.size.x - 8, 30)))
 	var f := UIKit.font_bold
-	draw_string(f, Vector2(7, 14), key_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UIKit.MUTED)
-	var c := Vector2(size.x / 2, 26)
+	if key_text != "":
+		draw_circle(Vector2(15, 15 + lift), 9, Color(UIKit.INK, 0.8))
+		draw_string(f, Vector2(9, 19.5 + lift), key_text, HORIZONTAL_ALIGNMENT_CENTER, 12, 11, Color.WHITE)
+	var c := Vector2(size.x / 2, 30 + lift)
 	if icon_tex != null:
-		draw_texture_rect(icon_tex, Rect2(c - Vector2(18, 18), Vector2(36, 36)), false)
-	elif kind.begins_with("item:"):
-		_item_icon(c, kind.substr(5))
+		var isz := 50.0
+		draw_texture_rect(icon_tex, Rect2(c - Vector2(isz, isz) / 2, Vector2(isz, isz)), false, Color(1, 1, 1, 0.55) if poor else Color.WHITE)
 	else:
-		_icon(c)
+		draw_set_transform(c - c * 1.3, 0, Vector2(1.3, 1.3))
+		if kind.begins_with("item:"):
+			_item_icon(c, kind.substr(5))
+		else:
+			_icon(c)
+		draw_set_transform(Vector2.ZERO)
 	if cd_frac > 0:
 		# 재사용 대기: 위에서부터 어둡게 덮고 아래로 걷힘
-		draw_style_box(UIKit.box(Color(0, 0, 0, 0.55), Color(0, 0, 0, 0), 12, 0, 0), Rect2(Vector2.ZERO, Vector2(size.x, size.y * cd_frac)))
+		draw_style_box(UIKit.box(Color(0, 0, 0, 0.55), Color(0, 0, 0, 0), 14, 0, 0), Rect2(r.position, Vector2(r.size.x, r.size.y * cd_frac)))
 
 
 ## 상점 아이템 그림
