@@ -115,3 +115,76 @@ static func bar(bg: Color, fg: Color, h: int = 12) -> Array:
 static func set_bar(front: Panel, ratio: float) -> void:
 	front.anchor_right = clampf(ratio, 0.0, 1.0)
 	front.offset_right = 0
+
+
+# ======================================================================
+# 카툰풍 전투 화면 (G1e): 굵은 진갈색 외곽선 + 아래 그림자, 밝은 면
+# ======================================================================
+const INK := Color("3e2723")          # 외곽선 (그림 기준과 같은 진갈색)
+const CREAM := Color("fff4dc")
+const ORANGE := Color("ff9f1c")       # 주 버튼 (주황)
+const ORANGE_DARK := Color("e07b00")
+const LEAF := Color("7cc84a")
+const SKY := Color("4fb3ff")
+const BERRY := Color("ef4b5f")
+
+
+## 통통한 카툰 상자: 굵은 외곽선 + 아래쪽으로 깔린 그림자
+static func toon_box(bg: Color, radius: int = 16, bw: int = 3, pad: int = 8, border: Color = INK, drop: int = 4) -> StyleBoxFlat:
+	var s := box(bg, border, radius, bw, pad)
+	s.set_border_width_all(bw)
+	s.shadow_color = Color(INK, 0.55)
+	s.shadow_size = 0
+	s.shadow_offset = Vector2(0, drop)
+	if drop > 0:
+		s.shadow_size = 1
+	return s
+
+
+## 외곽선 있는 글자 (카툰 숫자·제목)
+static func toon_label(text: String, size: int = 18, color: Color = Color.WHITE, outline: int = 6) -> Label:
+	var l := label(text, size, color)
+	l.add_theme_constant_override("outline_size", outline)
+	l.add_theme_color_override("font_outline_color", INK)
+	return l
+
+
+## 카툰 버튼 색 (평소·눌림·꺼짐)
+static func toon_button(b: Button, bg: Color, radius: int = 14) -> void:
+	b.add_theme_stylebox_override("normal", toon_box(bg, radius, 3, 12))
+	b.add_theme_stylebox_override("hover", toon_box(bg.lightened(0.12), radius, 3, 12))
+	var p := toon_box(bg.darkened(0.12), radius, 3, 12, INK, 1)
+	p.content_margin_top += 3
+	b.add_theme_stylebox_override("pressed", p)
+	b.add_theme_stylebox_override("disabled", toon_box(bg.lerp(Color("8d8d8d"), 0.6), radius, 3, 12, Color(INK, 0.7), 2))
+	b.add_theme_constant_override("outline_size", 5)
+	b.add_theme_color_override("font_outline_color", INK)
+	for st in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(st, Color.WHITE)
+	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.75))
+
+
+## 카툰 막대 (외곽선 있는 체력·진행 막대) → [바탕, 채움]
+static func toon_bar(fg: Color, h: int = 22) -> Array:
+	var back := Panel.new()
+	back.add_theme_stylebox_override("panel", toon_box(Color("4a3426"), h / 2, 3, 0, INK, 3))
+	back.custom_minimum_size = Vector2(60, h)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var front := Panel.new()
+	var fs := box(fg, Color(0, 0, 0, 0), h / 2 - 3, 0, 0)
+	fs.border_color = fg.lightened(0.35)
+	fs.border_width_top = 3   # 위쪽 반짝임
+	front.add_theme_stylebox_override("panel", fs)
+	front.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	back.add_child(front)
+	front.anchor_bottom = 1.0
+	front.offset_left = 3
+	front.offset_top = 3
+	front.offset_bottom = -3
+	return [back, front]
+
+
+static func set_toon_bar(front: Panel, ratio: float) -> void:
+	front.anchor_right = clampf(ratio, 0.0, 1.0)
+	front.offset_right = -3 if ratio >= 0.999 else 0
+	front.visible = ratio > 0.01
