@@ -34,6 +34,11 @@ var exped: Expedition = null    # 미니 원정 중이면 원정 상태
 var exp_node := ""              # 지금 싸우는 원정 칸
 var exp_ui: ExpeditionUI
 var card_pick: CardPick
+var camp: Campaign               # 스토리 모드 진행
+var stage_ui: StageSelectUI
+var cur_stage := ""             # 지금 싸우는 스테이지 id ("" = 스토리 모드 아님)
+var cur_diff := "normal"
+var cur_endless := ""           # 무한 디펜스 맵 id ("" = 아님)
 var ov_lines: Label
 var ov_next: Button
 
@@ -101,6 +106,7 @@ var keys := {}
 func _ready() -> void:
 	DATA = GameData.data
 	TYPES = DATA.towers.keys()
+	camp = Campaign.new(DATA, {}, Build.save_path("campaign.json"))
 	current_map = DATA.maps[0].id
 	assets = TDAssets.new()
 	assets.load_all()
@@ -313,6 +319,13 @@ func _build_ui() -> void:
 		exp_ui.visible = false
 		show_start_screen("세모귀 디펜스", _intro_text(), ""))
 	root_ui.add_child(exp_ui)
+	stage_ui = StageSelectUI.new()
+	stage_ui.play.connect(start_stage)
+	stage_ui.endless.connect(start_endless)
+	stage_ui.back.connect(func():
+		stage_ui.visible = false
+		show_start_screen("세모귀 디펜스", _intro_text(), ""))
+	root_ui.add_child(stage_ui)
 
 
 func _stat(parent: Control, c: Color, tip: String) -> Label:
@@ -367,7 +380,11 @@ func _build_overlay() -> void:
 	ov_retry = UIKit.button("다시 하기")
 	UIKit.tint_button(ov_retry, UIKit.PRIMARY, Color("6c9bff"))
 	ov_retry.pressed.connect(func():
-		if exped != null and not exped.cleared.has(exp_node):
+		if cur_endless != "":
+			start_endless(cur_diff, cur_endless)
+		elif cur_stage != "":
+			start_stage(cur_stage, cur_diff)
+		elif exped != null and not exped.cleared.has(exp_node):
 			_exp_battle(exp_node)
 		else:
 			new_game(current_map))
@@ -382,6 +399,16 @@ func _build_overlay() -> void:
 	UIKit.tint_button(ov_next, Color("e8833a"), UIKit.GOLD)
 	ov_next.pressed.connect(func():
 		hide_overlay()
+		if cur_endless != "":
+			open_stage_select()
+			return
+		if cur_stage != "":
+			var nx := camp.next_stage_id(cur_stage)
+			if game.result != null and game.result.win and nx != "" and camp.is_unlocked(nx, cur_diff):
+				start_stage(nx, cur_diff)
+			else:
+				open_stage_select()
+			return
 		exp_ui.open(exped))
 	ov_next.visible = false
 	for b in [ov_retry, ov_copy, ov_resume]:
@@ -562,14 +589,21 @@ func _layout() -> void:
 # ======================================================================
 # 게임 시작 / 화면 전환
 # ======================================================================
-func new_game(map_id: String = "", opts: Dictionary = {}) -> void:
+func new_game(map_id: String = "", opts: Dictionary = {}, prepared: TDGame = null) -> void:
 	if map_id != "":
 		current_map = map_id
-	if opts.is_empty():
-		exped = null  # 맵을 직접 고르면 자유 판 (전장 카드는 켬)
-		opts = {"cards_on": true, "seed": randi()}
-	game = TDGame.new(DATA, current_map)
-	game.setup_run(opts)
+	if prepared != null:
+		game = prepared  # 스토리 모드·무한 디펜스: Campaign 이 맵·웨이브·설정을 마친 판
+	else:
+		cur_stage = ""
+		cur_endless = ""
+		if opts.is_empty():
+			exped = null  # 맵을 직접 고르면 자유 판 (전장 카드는 켬)
+			opts = {"cards_on": true, "seed": randi()}
+		game = TDGame.new(DATA, current_map)
+		game.setup_run(opts)
+	for type in TYPES:
+		cards[type].visible = game.tower_allowed(type)  # 스테이지에서 아직 안 배운 타워는 숨김
 	card_pick.visible = false
 	view.clear_units()
 	view.build_board(game)
@@ -595,6 +629,10 @@ func show_start_screen(title: String, text: String, mode: String) -> void:
 	ov_lines.visible = false
 	ov_next.visible = false
 	ov_maps.visible = true
+	var sb := UIKit.button("스토리 모드\n3장 30스테이지 · 노멀 / 하드 / 하드코어", 17, 64)
+	UIKit.tint_button(sb, UIKit.PRIMARY, UIKit.GOLD)
+	sb.pressed.connect(open_stage_select)
+	ov_maps.add_child(sb)
 	var eb := UIKit.button("미니 원정 시작\n칸 5개를 골라 나아가며 보스 성채까지", 15, 58)
 	UIKit.tint_button(eb, Color("e8833a"), UIKit.GOLD)
 	eb.pressed.connect(start_expedition)
@@ -608,6 +646,91 @@ func show_start_screen(title: String, text: String, mode: String) -> void:
 	ov_retry.text = "처음부터" if mode == "menu" else "다시 하기"
 	ov_copy.visible = game != null and game.log.size() > 0
 	ov_resume.visible = game != null and game.result == null and mode == "menu"
+	overlay.visible = true
+
+
+# ======================================================================
+# 스토리 모드
+# ======================================================================
+func open_stage_select() -> void:
+	hide_overlay()
+	exped = null
+	paused = true
+	stage_ui.open(camp, cur_diff)
+
+
+func start_stage(id: String, diff_id: String) -> void:
+	var s := camp.stage(id)
+	if s.is_empty():
+		return
+	exped = null
+	cur_stage = id
+	cur_diff = diff_id
+	cur_endless = ""
+	stage_ui.visible = false
+	new_game(s.map, {}, camp.make_game(id, diff_id, randi()))
+	cur_stage = id
+	hint.text = s.tip
+	hint.visible = true
+	hint_shown = true
+	toast.call_deferred("%s %s · %s" % [s.id, s.name, camp.difficulty(diff_id).name])
+
+
+func start_endless(diff_id: String, map_id: String) -> void:
+	exped = null
+	cur_stage = ""
+	cur_diff = diff_id
+	stage_ui.visible = false
+	new_game("", {}, camp.make_endless(map_id, diff_id, randi() % 100000 + 1))
+	cur_endless = map_id
+	hint.text = "무한 디펜스: 다음 단계를 일찍 누를수록 골드를 더 받아요. 얼마나 버틸 수 있을까요?"
+	hint.visible = true
+	hint_shown = true
+	toast.call_deferred("∞ 무한 디펜스 · %s" % camp.difficulty(diff_id).name)
+
+
+func show_endless_result(rec: Dictionary) -> void:
+	paused = true
+	var cleared := maxi(0, game.wave_index - 1)
+	ov_title.text = "∞ %d단계까지 버텼어요" % cleared
+	var t := "최고 기록 %d단계%s" % [rec.best, " · 새 기록!" if rec.new_best else ""]
+	if rec.crowns > 0:
+		t += "\n왕국 골드 +%d (모은 왕국 골드 %d)" % [rec.crowns, camp.crowns]
+	ov_text.text = t
+	ov_lines.visible = false
+	ov_next.visible = true
+	ov_next.text = "스테이지 선택"
+	ov_maps.visible = false
+	ov_retry.visible = true
+	ov_retry.text = "다시 도전"
+	ov_copy.visible = game.log.size() > 0
+	ov_resume.visible = false
+	overlay.visible = true
+
+
+func show_stage_result(r: Dictionary, rec: Dictionary) -> void:
+	paused = true
+	var s := camp.stage(cur_stage)
+	if r.win:
+		ov_title.text = "%s 클리어! %s" % [s.id, "★★★".substr(0, r.stars) + "☆☆☆".substr(r.stars)]
+		var t := "남은 생명 %d/%d" % [game.lives, game.start_lives]
+		if rec.first_clear:
+			t += "\n처음 클리어 보상: 왕국 골드 +%d (모은 왕국 골드 %d)" % [rec.crowns, camp.crowns]
+		if rec.endless_unlocked:
+			t += "\n∞ 무한 디펜스(%s)가 열렸어요!" % camp.difficulty(cur_diff).name
+		ov_text.text = t
+	else:
+		ov_title.text = "%s 패배" % s.id
+		ov_text.text = "웨이브 %d/%d에서 무너졌어요.\n%s" % [game.wave_index, game.total_waves(), s.tip]
+	ov_lines.visible = false
+	var nx := camp.next_stage_id(cur_stage)
+	ov_next.visible = true
+	ov_next.text = ("다음 스테이지 %s" % nx) if r.win and nx != "" else "스테이지 선택"
+	ov_maps.visible = false
+	ov_retry.visible = true
+	ov_retry.text = "다시 하기"
+	ov_copy.visible = game.log.size() > 0
+	ov_resume.visible = false
 	overlay.visible = true
 
 
@@ -666,14 +789,17 @@ func update_hud() -> void:
 		return
 	gold_l.text = str(game.gold)
 	lives_l.text = str(game.lives)
-	wave_l.text = "웨이브 %d/%d" % [game.wave_index, game.total_waves()]
+	if game.is_endless():
+		wave_l.text = "∞ %d단계" % game.wave_index
+	else:
+		wave_l.text = ("%s · " % cur_stage if cur_stage != "" else "") + "웨이브 %d/%d" % [game.wave_index, game.total_waves()]
 	if game.result != null:
 		btn_start.disabled = true
 		btn_start.text = "종료"
 	elif game.phase == "prep":
 		btn_start.disabled = false
 		var bonus := game.early_bonus()
-		btn_start.text = ("웨이브 시작" if game.wave_index == 0 else "다음 웨이브") + \
+		btn_start.text = ("웨이브 시작" if game.wave_index == 0 else ("다음 단계" if game.is_endless() else "다음 웨이브")) + \
 			(" %ds" % ceili(game.prep_timer) if game.prep_timer != null else "") + (" +%dG" % bonus if bonus > 0 else "")
 	else:
 		btn_start.disabled = true
@@ -1527,7 +1653,11 @@ func handle_events(events: Array) -> void:
 				if ev.unit.kind == "cat":
 					toast("고양이가 쓰러졌어요")
 			"waveStart":
-				toast("웨이브 %d%s" % [ev.wave, " · 보스!" if ev.wave == game.total_waves() else ""])
+				var has_boss := false
+				for g in game.waves[ev.wave - 1].groups:
+					if g[0] == "boss":
+						has_boss = true
+				toast("웨이브 %d%s" % [ev.wave, " · 보스!" if has_boss else ""])
 			"waveClear":
 				toast("클리어 +%dG" % ev.gold)
 			"cardOffer":
@@ -1564,6 +1694,14 @@ func handle_events(events: Array) -> void:
 				toast("일찍 부르기 +%dG" % ev.gold)
 			"end":
 				var r: Dictionary = ev.result
+				if cur_endless != "":
+					var erec := camp.record_endless(cur_diff, maxi(0, game.wave_index - 1))
+					get_tree().create_timer(0.6).timeout.connect(func(): show_endless_result(erec))
+					continue
+				if cur_stage != "":
+					var rec := camp.record(cur_stage, cur_diff, r)
+					get_tree().create_timer(0.6).timeout.connect(func(): show_stage_result(r, rec))
+					continue
 				if exped != null:
 					var got := exped.finish_battle(game)
 					get_tree().create_timer(0.6).timeout.connect(func(): show_exp_result(r, got))

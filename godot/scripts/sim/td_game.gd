@@ -227,14 +227,31 @@ var drum_until := 0.0          # 전투 북: 이 시각까지 모든 타워 공�
 var drum_mult := 1.0
 var kill_gold_mult := 1.0      # 처치 골드 배율 (왕국 포격 중 0.5)
 var wave_limit := 0            # 0 = 맵의 웨이브 전부 (정찰대 습격은 5)
+# 스테이지 (캠페인) 설정. 자유 판·원정은 기본값 = balance.json 그대로
+var waves: Array = []          # 이 판의 웨이브 목록 (기본 data.waves)
+var hp_mult := 1.0             # 적 체력 배율 (보스 제외)
+var boss_hp_mult := 1.0        # 보스 체력 배율
+var hp_growth := -1.0          # 웨이브마다 체력 증가 (음수 = economy.enemyHpGrowthPerWave)
+var allowed_towers: Array = [] # 지을 수 있는 타워 (빈 배열 = 전부)
+var specials_on := true        # 3단계 다음 특화 전직 가능
+var start_lives := 0           # 별 계산 기준 (시작 생명)
+# 무한 디펜스: 웨이브를 그때그때 만든다 (Endless.wave)
+var wave_source := Callable()  # func(k: int) -> Dictionary, 비어 있으면 끝이 있는 판
+var wave_maker: RefCounted     # wave_source 를 가진 객체 (Endless). 판이 붙잡고 있어야 사라지지 않음
+var prep_override := -1.0      # 웨이브 사이 준비 시간 (음수 = economy.prepTime)
+var card_every := 0            # N웨이브마다 전장 카드 (0 = data.cards.waves)
+var early_gold := -1.0         # 일찍 부르기 초당 골드 (음수 = economy.earlyCallGoldPerSec)
 
 
-func _init(p_data: Dictionary, map_id: String = "") -> void:
+func _init(p_data: Dictionary, map_id: String = "", map_def: Dictionary = {}) -> void:
 	data = p_data
+	waves = data.waves
 	map = data.maps[0]
 	for m in data.maps:
 		if m.id == map_id:
 			map = m
+	if not map_def.is_empty():
+		map = map_def  # 스테이지 전용 맵 (data/stages.json)
 	cols = int(data.grid.cols)
 	rows = int(data.grid.rows)
 	for pts in map.paths:
@@ -269,6 +286,7 @@ func _init(p_data: Dictionary, map_id: String = "") -> void:
 	var eco: Dictionary = data.economy
 	gold = int(eco.startGold)
 	lives = int(eco.lives)
+	start_lives = lives
 
 	# 영웅 고양이: 성 앞 길에서 시작
 	var last := path_samples.filter(func(s): return s.path == 0)
@@ -302,20 +320,47 @@ func emit(ev: Dictionary) -> void:
 	events.append(ev)
 
 
+func is_endless() -> bool:
+	return wave_source.is_valid()
+
+
 func total_waves() -> int:
+	if is_endless():
+		return 1 << 30
 	if wave_limit > 0:
-		return mini(wave_limit, data.waves.size())
-	return data.waves.size()
+		return mini(wave_limit, waves.size())
+	return waves.size()
 
 
-## 원정 칸 설정: { cards_on, cards, wave_limit, gold, lives, seed }
+## 원정 칸·스테이지 설정: { cards_on, cards, wave_limit, gold, lives, seed }
+## 스테이지 전용: { waves, hp_mult, boss_hp_mult, hp_growth, towers, specials, items, start_gold, start_lives }
 func setup_run(opts: Dictionary) -> void:
 	cards_on = bool(opts.get("cards_on", false))
 	cards = (opts.get("cards", []) as Array).duplicate()
 	wave_limit = int(opts.get("wave_limit", 0))
+	if opts.has("waves"):
+		waves = opts.waves
+	hp_mult = float(opts.get("hp_mult", 1.0))
+	boss_hp_mult = float(opts.get("boss_hp_mult", hp_mult))
+	hp_growth = float(opts.get("hp_growth", -1.0))
+	allowed_towers = (opts.get("towers", []) as Array).duplicate()
+	specials_on = bool(opts.get("specials", true))
+	if opts.has("items"):
+		var it = opts.items
+		set("items_allowed", (it as Array).duplicate() if it is Array else ([] if it == false else null))
+	if opts.has("start_gold"):
+		gold = int(opts.start_gold)
+	if opts.has("start_lives"):
+		lives = int(opts.start_lives)
 	gold += int(opts.get("gold", 0))
 	lives += int(opts.get("lives", 0))
+	start_lives = lives
 	card_rng.seed = int(opts.get("seed", 1))
+
+
+## 이 판에서 지을 수 있는 타워인지 (스테이지가 막은 타워는 카드가 잠김)
+func tower_allowed(type: String) -> bool:
+	return allowed_towers.is_empty() or allowed_towers.has(type)
 
 
 # ---------------- 전장 카드 ----------------
@@ -538,7 +583,7 @@ func build_cost(type: String) -> int:
 
 
 func can_afford(type: String) -> bool:
-	return gold >= build_cost(type)
+	return tower_allowed(type) and gold >= build_cost(type)
 
 
 # ---------------- 타워 스탯 ----------------
@@ -615,6 +660,8 @@ func upgrade_info(t: Tower) -> Dictionary:
 	var base: Dictionary = data.towers[t.type]
 	if t.level < 3:
 		return {"kind": "level", "cost": int(base.levels[t.level].cost)}
+	if not specials_on:
+		return {}
 	var opts := []
 	for id in base.specials:
 		var sp: Dictionary = data.specials[id]
@@ -828,7 +875,7 @@ func move_cat(x: float, y: float) -> bool:
 func early_bonus() -> int:
 	if phase != "prep" or prep_timer == null:
 		return 0
-	return int(ceil(prep_timer)) * int(data.economy.earlyCallGoldPerSec)
+	return int(ceil(prep_timer) * (early_gold if early_gold >= 0 else float(data.economy.earlyCallGoldPerSec)))
 
 
 func start_wave() -> bool:
@@ -838,7 +885,9 @@ func start_wave() -> bool:
 	if bonus > 0:
 		gold += bonus
 		emit({"type": "earlyBonus", "gold": bonus})
-	var wave: Dictionary = data.waves[wave_index]
+	if is_endless() and wave_index >= waves.size():
+		waves.append(wave_source.call(wave_index + 1))
+	var wave: Dictionary = waves[wave_index]
 	wave_index += 1
 	phase = "wave"
 	prep_timer = null
@@ -870,7 +919,8 @@ func start_wave() -> bool:
 
 func spawn(s: Dictionary) -> Enemy:
 	var def: Dictionary = data.enemies[s.enemy]
-	var hp := num(def, "hp") * pow(num(data.economy, "enemyHpGrowthPerWave"), wave_index - 1)
+	var growth := hp_growth if hp_growth > 0 else num(data.economy, "enemyHpGrowthPerWave")
+	var hp := num(def, "hp") * pow(growth, wave_index - 1) * (boss_hp_mult if bool(def.get("boss", false)) else hp_mult)
 	var pi: int = int(s.path)
 	var path := paths[pi]  # 공중 유닛도 정해진 길을 따라 이동 (길막기만 무시)
 	var e := Enemy.new()
@@ -2287,15 +2337,16 @@ func update(dt: float) -> void:
 		emit({"type": "waveClear", "wave": wave_index, "gold": bonus})
 		finish_log()
 		if wave_index >= total_waves():
-			var stars := 3 if lives >= int(eco.lives) else (2 if lives >= 10 else 1)
+			var stars := 3 if lives >= start_lives else (2 if lives * 2 >= start_lives else 1)
 			if duel != null:
 				end_duel("win")
 			result = {"win": true, "stars": stars}
 			emit({"type": "end", "result": result})
 		else:
 			phase = "prep"
-			prep_timer = num(eco, "prepTime")
-			if cards_on and (data.cards.waves as Array).has(float(wave_index)):
+			prep_timer = prep_override if prep_override >= 0 else num(eco, "prepTime")
+			var card_now := (wave_index % card_every == 0) if card_every > 0 else (data.cards.waves as Array).has(float(wave_index))
+			if cards_on and card_now:
 				offer_cards()
 
 

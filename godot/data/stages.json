@@ -1,0 +1,3302 @@
+{
+ "_doc": "캠페인 스테이지. 처음 초안은 tools/make_stages.py, 체력 배율은 밸런스 봇으로 맞춤 (tools/stage_bot.gd).",
+ "difficulties": [
+  {
+   "id": "normal",
+   "name": "노멀",
+   "desc": "스테이지 기본 난이도",
+   "hp": 1.0,
+   "gold": 1.0,
+   "lives": 1.0,
+   "reward": 30
+  },
+  {
+   "id": "hard",
+   "name": "하드",
+   "desc": "적 체력 +25%, 시작 골드 -10%",
+   "hp": 1.25,
+   "gold": 0.9,
+   "lives": 1.0,
+   "reward": 60
+  },
+  {
+   "id": "hardcore",
+   "name": "하드코어",
+   "desc": "적 체력 +50%, 시작 골드 -15%, 생명 절반",
+   "hp": 1.5,
+   "gold": 0.85,
+   "lives": 0.5,
+   "reward": 120
+  }
+ ],
+ "endless": {
+  "_doc": "무한 디펜스. hp 는 밸런스 봇으로 맞춤 (tools/endless_bot 결과).",
+  "maps": ["citadel", "twin", "bridge", "canyon", "plains"],
+  "gold": 400,
+  "lives": 20,
+  "prepTime": 12,
+  "earlyGoldPerSec": 5,
+  "cardEvery": 10,
+  "hp": 1.3,
+  "growth": 1.11,
+  "budgetBase": 12,
+  "budgetPerWave": 3.0,
+  "milestone": 10
+ },
+ "regions": [
+  {
+   "id": "r1",
+   "name": "1장 · 펠리시아 외곽 들판",
+   "desc": "타워와 적을 하나씩 배워요."
+  },
+  {
+   "id": "r2",
+   "name": "2장 · 안개 협곡",
+   "desc": "골드 아이템과 갈림길. 배운 것을 섞어 써요."
+  },
+  {
+   "id": "r3",
+   "name": "3장 · 펠리시아 성벽",
+   "desc": "모든 타워·영웅·카드·아이템을 써야 버티는 최종 장."
+  }
+ ],
+ "maps": [
+  {
+   "id": "orchard",
+   "name": "과수원 오솔길",
+   "desc": "아주 긴 뱀길. 처음 배우기 좋은 곳.",
+   "paths": [
+    [
+     [-1, 1],
+     [13, 1],
+     [13, 4],
+     [2, 4],
+     [2, 7],
+     [16, 7]
+    ]
+   ],
+   "blocked": [
+    [0, 3],
+    [6, 0],
+    [10, 6],
+    [15, 2],
+    [5, 8],
+    [12, 8]
+   ]
+  },
+  {
+   "id": "meadow",
+   "name": "들판 굽이길",
+   "desc": "크게 두 번 굽는 길.",
+   "paths": [
+    [
+     [-1, 4],
+     [4, 4],
+     [4, 1],
+     [10, 1],
+     [10, 7],
+     [16, 7]
+    ]
+   ],
+   "blocked": [
+    [1, 1],
+    [7, 4],
+    [13, 3],
+    [2, 7],
+    [14, 0],
+    [7, 8]
+   ]
+  },
+  {
+   "id": "ford",
+   "name": "여울목",
+   "desc": "위아래 두 입구가 가운데서 합쳐짐.",
+   "paths": [
+    [
+     [-1, 1],
+     [6, 1],
+     [6, 4],
+     [16, 4]
+    ],
+    [
+     [-1, 7],
+     [6, 7],
+     [6, 4],
+     [16, 4]
+    ]
+   ],
+   "blocked": [
+    [3, 4],
+    [2, 3],
+    [2, 5],
+    [10, 2],
+    [10, 6],
+    [14, 1],
+    [14, 7],
+    [0, 4]
+   ]
+  },
+  {
+   "id": "forest",
+   "name": "숲속 지그재그",
+   "desc": "짧게 꺾이는 길. 건설 칸 보통.",
+   "paths": [
+    [
+     [-1, 2],
+     [5, 2],
+     [5, 6],
+     [11, 6],
+     [11, 2],
+     [16, 2]
+    ]
+   ],
+   "blocked": [
+    [0, 0],
+    [1, 5],
+    [8, 1],
+    [8, 8],
+    [14, 5],
+    [3, 8],
+    [13, 8],
+    [15, 0]
+   ]
+  },
+  {
+   "id": "bridge",
+   "name": "성문 앞 다리",
+   "desc": "짧고 곧은 길. 건설 칸 적음.",
+   "paths": [
+    [
+     [-1, 4],
+     [5, 4],
+     [5, 2],
+     [11, 2],
+     [11, 4],
+     [16, 4]
+    ]
+   ],
+   "blocked": [
+    [0, 0],
+    [1, 0],
+    [2, 0],
+    [3, 0],
+    [4, 0],
+    [5, 0],
+    [6, 0],
+    [7, 0],
+    [8, 0],
+    [9, 0],
+    [10, 0],
+    [11, 0],
+    [12, 0],
+    [13, 0],
+    [14, 0],
+    [15, 0],
+    [0, 8],
+    [1, 8],
+    [2, 8],
+    [3, 8],
+    [4, 8],
+    [5, 8],
+    [6, 8],
+    [7, 8],
+    [8, 8],
+    [9, 8],
+    [10, 8],
+    [11, 8],
+    [12, 8],
+    [13, 8],
+    [14, 8],
+    [15, 8],
+    [0, 1],
+    [1, 1],
+    [0, 7],
+    [1, 7],
+    [2, 7],
+    [14, 7],
+    [15, 7],
+    [14, 1],
+    [15, 1],
+    [8, 6],
+    [8, 7],
+    [3, 6]
+   ]
+  },
+  {
+   "id": "twin",
+   "name": "쌍둥이 성벽길",
+   "desc": "따로 오는 두 길이 성문 앞에서 만남.",
+   "paths": [
+    [
+     [-1, 1],
+     [12, 1],
+     [12, 4],
+     [16, 4]
+    ],
+    [
+     [-1, 7],
+     [12, 7],
+     [12, 4],
+     [16, 4]
+    ]
+   ],
+   "blocked": [
+    [0, 4],
+    [1, 4],
+    [5, 4],
+    [9, 4],
+    [3, 0],
+    [7, 8],
+    [10, 0],
+    [15, 7],
+    [15, 1]
+   ]
+  },
+  {
+   "id": "citadel",
+   "name": "왕성 외곽",
+   "desc": "두 입구가 굽이치다 끝에서 합쳐짐.",
+   "paths": [
+    [
+     [-1, 1],
+     [4, 1],
+     [4, 3],
+     [8, 3],
+     [8, 1],
+     [13, 1],
+     [13, 4],
+     [16, 4]
+    ],
+    [
+     [-1, 7],
+     [4, 7],
+     [4, 5],
+     [8, 5],
+     [8, 7],
+     [13, 7],
+     [13, 4],
+     [16, 4]
+    ]
+   ],
+   "blocked": [
+    [0, 4],
+    [1, 4],
+    [2, 4],
+    [6, 4],
+    [10, 4],
+    [15, 0],
+    [15, 8],
+    [11, 0],
+    [11, 8],
+    [6, 0],
+    [6, 8]
+   ]
+  }
+ ],
+ "stages": [
+  {
+   "id": "1-1",
+   "region": 0,
+   "name": "첫 방어선",
+   "map": "orchard",
+   "tip": "화살 타워 카드를 길 옆 풀밭에 끌어다 놓아요. 웨이브 시작을 일찍 누르면 골드를 더 받아요.",
+   "towers": ["arrow"],
+   "specials": false,
+   "cards": false,
+   "items": false,
+   "gold": 200,
+   "lives": 20,
+   "growth": 1.1,
+   "hp": 1.82,
+   "bossHp": 1.82,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 7, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 9, 0.78, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 10, 0.77, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 12, 0.76, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 17, 0.75, 0.0]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "1-2",
+   "region": 0,
+   "name": "날쌘 너구리",
+   "map": "orchard",
+   "tip": "병영 병사가 길을 막아요. 병영을 누르고 집결지를 길목에 찍어 보세요.",
+   "towers": ["arrow", "barracks"],
+   "specials": false,
+   "cards": false,
+   "items": false,
+   "gold": 220,
+   "lives": 20,
+   "growth": 1.1,
+   "hp": 2.5,
+   "bossHp": 2.5,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 7, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 4, 0.59, 0.0],
+      ["grunt", 4, 0.78, 1.2]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 5, 0.58, 0.0],
+      ["grunt", 5, 0.77, 1.4]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 6, 0.57, 0.0],
+      ["grunt", 6, 0.76, 1.7]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 9, 0.56, 0.0],
+      ["grunt", 9, 0.75, 2.5]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 8, 0.56, 0.0],
+      ["grunt", 8, 0.74, 2.2]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "1-3",
+   "region": 0,
+   "name": "바퀴벌레 떼",
+   "map": "meadow",
+   "tip": "한꺼번에 몰려오는 떼는 대포의 범위 공격이 정답이에요.",
+   "towers": ["arrow", "barracks", "cannon"],
+   "specials": false,
+   "cards": false,
+   "items": false,
+   "gold": 240,
+   "lives": 20,
+   "growth": 1.1,
+   "hp": 1.65,
+   "bossHp": 1.65,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 7, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 10, 0.29, 0.0],
+      ["grunt", 4, 0.78, 1.4]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 11, 0.29, 0.0],
+      ["runner", 5, 0.58, 1.6]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 13, 0.29, 0.0],
+      ["grunt", 6, 0.76, 1.9]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 19, 0.28, 0.0],
+      ["runner", 9, 0.56, 2.7]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 17, 0.28, 0.0],
+      ["grunt", 8, 0.74, 2.4]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 18, 0.27, 0.0],
+      ["runner", 8, 0.55, 2.4]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "1-4",
+   "region": 0,
+   "name": "쥐 방패병",
+   "map": "meadow",
+   "tip": "방패병은 방어력이 높아요. 방어를 무시하는 마법 타워로 녹여요.",
+   "towers": ["arrow", "barracks", "cannon", "magic"],
+   "specials": false,
+   "cards": false,
+   "items": false,
+   "gold": 260,
+   "lives": 20,
+   "growth": 1.1,
+   "hp": 1.79,
+   "bossHp": 1.79,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 7, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.76, 0.0],
+      ["swarm", 10, 0.29, 1.8]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.74, 0.0],
+      ["grunt", 5, 0.77, 1.7]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.71, 0.0],
+      ["runner", 4, 0.57, 1.7],
+      ["grunt", 4, 0.76, 2.8]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.69, 0.0],
+      ["swarm", 13, 0.28, 1.7],
+      ["runner", 6, 0.56, 3.5]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.67, 0.0],
+      ["grunt", 5, 0.74, 1.7],
+      ["swarm", 11, 0.28, 3.5]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.65, 0.0],
+      ["runner", 6, 0.55, 1.6],
+      ["grunt", 6, 0.73, 3.3]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.63, 0.0],
+      ["swarm", 13, 0.27, 1.6],
+      ["runner", 6, 0.54, 3.4]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "1-5",
+   "region": 0,
+   "name": "밤하늘 박쥐",
+   "map": "plains",
+   "tip": "박쥐는 날아서 병영을 넘고 대포에 안 맞아요. 화살과 마법만 공중을 쳐요.",
+   "towers": ["arrow", "barracks", "cannon", "magic"],
+   "specials": false,
+   "cards": false,
+   "items": false,
+   "gold": 260,
+   "lives": 20,
+   "growth": 1.1,
+   "hp": 1.79,
+   "bossHp": 1.79,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 7, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 2, 0.98, 0.0],
+      ["swarm", 10, 0.29, 1.0]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 3, 0.96, 0.0],
+      ["armored", 2, 1.74, 1.4]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 2, 0.95, 0.0],
+      ["grunt", 4, 0.76, 0.9],
+      ["swarm", 9, 0.29, 2.5]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 3, 0.94, 0.0],
+      ["runner", 6, 0.56, 1.4],
+      ["armored", 2, 1.69, 3.1]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 2, 0.93, 0.0],
+      ["swarm", 11, 0.28, 0.9],
+      ["grunt", 5, 0.74, 2.5]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 3, 0.92, 0.0],
+      ["armored", 2, 1.65, 1.4],
+      ["runner", 6, 0.55, 3.0]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 3, 0.9, 0.0],
+      ["grunt", 6, 0.72, 1.4],
+      ["swarm", 13, 0.27, 3.5]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "1-6",
+   "region": 0,
+   "name": "전직의 날",
+   "map": "plains",
+   "tip": "3단계 타워는 특화 타워로 전직할 수 있어요. 적에 맞는 특화를 골라 보세요.",
+   "towers": ["arrow", "barracks", "cannon", "magic"],
+   "specials": true,
+   "cards": false,
+   "items": false,
+   "gold": 280,
+   "lives": 20,
+   "growth": 1.1,
+   "hp": 1.39,
+   "bossHp": 1.39,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 7, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 19, 0.29, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.74, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 3, 0.95, 0.0],
+      ["runner", 6, 0.57, 1.4]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 9, 0.75, 0.0],
+      ["swarm", 19, 0.28, 3.4]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 8, 0.56, 0.0],
+      ["armored", 2, 1.67, 2.2]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 18, 0.27, 0.0],
+      ["flyer", 4, 0.92, 2.4]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.63, 0.0],
+      ["grunt", 9, 0.72, 1.6]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 5, 0.89, 0.0],
+      ["runner", 10, 0.54, 2.2]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 14, 0.7, 0.0],
+      ["swarm", 31, 0.26, 4.9]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "1-7",
+   "region": 0,
+   "name": "고양이 출전",
+   "map": "meadow",
+   "tip": "영웅 고양이를 끌어 적이 새는 길목에 세워요. 쿨타임 없이 언제든 옮겨요.",
+   "towers": ["arrow", "barracks", "cannon", "magic"],
+   "specials": true,
+   "cards": false,
+   "items": false,
+   "gold": 280,
+   "lives": 20,
+   "growth": 1.1,
+   "hp": 1.85,
+   "bossHp": 1.85,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 7, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 4, 0.59, 0.0],
+      ["grunt", 4, 0.78, 1.2]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 5, 0.58, 0.0],
+      ["swarm", 11, 0.29, 1.4]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 4, 0.57, 0.0],
+      ["armored", 2, 1.71, 1.1],
+      ["grunt", 4, 0.76, 2.8]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 6, 0.56, 0.0],
+      ["flyer", 3, 0.94, 1.7],
+      ["swarm", 13, 0.28, 3.1]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 5, 0.56, 0.0],
+      ["grunt", 5, 0.74, 1.4],
+      ["armored", 2, 1.67, 3.2]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 6, 0.55, 0.0],
+      ["swarm", 12, 0.27, 1.7],
+      ["flyer", 3, 0.92, 3.3]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 6, 0.54, 0.0],
+      ["armored", 2, 1.63, 1.6],
+      ["grunt", 6, 0.72, 3.2]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 7, 0.54, 0.0],
+      ["flyer", 3, 0.89, 1.9],
+      ["swarm", 15, 0.27, 3.2]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 9, 0.53, 0.0],
+      ["grunt", 9, 0.7, 2.4],
+      ["armored", 2, 1.58, 5.5]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "1-8",
+   "region": 0,
+   "name": "덫 놓기",
+   "map": "orchard",
+   "tip": "함정 타워는 길 위에 덫을 깔아요. 쥐는 치즈 덫에 특히 약해요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap"],
+   "specials": true,
+   "cards": false,
+   "items": false,
+   "gold": 280,
+   "lives": 20,
+   "growth": 1.1,
+   "hp": 2.4,
+   "bossHp": 2.4,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 7, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 4, 0.78, 0.0],
+      ["swarm", 10, 0.29, 1.6]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 5, 0.77, 0.0],
+      ["armored", 2, 1.74, 1.9]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 4, 0.76, 0.0],
+      ["flyer", 2, 0.95, 1.5],
+      ["swarm", 9, 0.29, 2.5]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 6, 0.75, 0.0],
+      ["runner", 6, 0.56, 2.2],
+      ["armored", 2, 1.69, 3.9]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 5, 0.74, 0.0],
+      ["swarm", 11, 0.28, 1.9],
+      ["flyer", 2, 0.93, 3.4]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 6, 0.73, 0.0],
+      ["armored", 2, 1.65, 2.2],
+      ["runner", 6, 0.55, 3.8]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 6, 0.72, 0.0],
+      ["flyer", 3, 0.9, 2.2],
+      ["swarm", 13, 0.27, 3.5]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 7, 0.71, 0.0],
+      ["runner", 7, 0.54, 2.5],
+      ["armored", 2, 1.61, 4.4]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 9, 0.7, 0.0],
+      ["swarm", 21, 0.26, 3.1],
+      ["flyer", 5, 0.88, 5.9]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "1-9",
+   "region": 0,
+   "name": "응원단",
+   "map": "plains",
+   "tip": "지원 타워는 주변 타워를 강하게 해요. 5·10웨이브를 막으면 전장 카드를 골라요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": false,
+   "gold": 300,
+   "lives": 20,
+   "growth": 1.1,
+   "hp": 1.85,
+   "bossHp": 1.85,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 7, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 9, 0.78, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 10, 0.58, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 13, 0.29, 0.0],
+      ["flyer", 3, 0.95, 1.9]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.69, 0.0],
+      ["grunt", 9, 0.75, 1.7]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 4, 0.93, 0.0],
+      ["runner", 8, 0.56, 1.9]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 8, 0.73, 0.0],
+      ["swarm", 18, 0.27, 2.9]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 9, 0.54, 0.0],
+      ["armored", 2, 1.63, 2.4]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 22, 0.27, 0.0],
+      ["flyer", 5, 0.89, 3.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.58, 0.0],
+      ["grunt", 14, 0.7, 2.4]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 6, 0.87, 0.0],
+      ["runner", 12, 0.52, 2.6]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 12, 0.68, 0.0],
+      ["swarm", 27, 0.26, 4.1]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "1-10",
+   "region": 0,
+   "name": "구르박의 습격",
+   "map": "plains",
+   "tip": "보스가 고양이와 마주치면 보스전! 고양이를 직접 움직여 공격을 피하고 약점을 노려요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": false,
+   "gold": 320,
+   "lives": 20,
+   "growth": 1.1,
+   "hp": 1.69,
+   "bossHp": 1.69,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 7, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 9, 0.59, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 23, 0.29, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.71, 0.0],
+      ["grunt", 6, 0.76, 1.7]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 4, 0.94, 0.0],
+      ["runner", 9, 0.56, 1.9]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 8, 0.74, 0.0],
+      ["swarm", 17, 0.28, 3.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 8, 0.55, 0.0],
+      ["armored", 2, 1.65, 2.2]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 20, 0.27, 0.0],
+      ["flyer", 5, 0.9, 2.7]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.61, 0.0],
+      ["grunt", 10, 0.71, 1.6]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 7, 0.88, 0.0],
+      ["runner", 14, 0.53, 3.1]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 12, 0.69, 0.0],
+      ["swarm", 26, 0.26, 4.1]
+     ]
+    },
+    {
+     "groups": [
+      ["boss", 1, 1, 0],
+      ["runner", 12, 0.51, 0.0],
+      ["armored", 3, 1.54, 3.1]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "2-1",
+   "region": 1,
+   "name": "얼음 주머니",
+   "map": "canyon",
+   "tip": "골드 아이템: 얼음 주머니로 적 무리를 얼려요. 위급할 때 한 번 쓰는 비상금이에요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": ["freeze"],
+   "gold": 320,
+   "lives": 15,
+   "growth": 1.11,
+   "hp": 1.21,
+   "bossHp": 1.21,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 10, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 27, 0.29, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 4, 1.74, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 4, 0.95, 0.0],
+      ["runner", 8, 0.57, 1.9]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 12, 0.75, 0.0],
+      ["swarm", 27, 0.28, 4.5]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 10, 0.56, 0.0],
+      ["armored", 3, 1.67, 2.8]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 26, 0.27, 0.0],
+      ["flyer", 6, 0.92, 3.5]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.63, 0.0],
+      ["grunt", 13, 0.72, 2.4]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 7, 0.89, 0.0],
+      ["runner", 14, 0.54, 3.1]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 19, 0.7, 0.0],
+      ["swarm", 43, 0.26, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 16, 0.52, 0.0],
+      ["armored", 4, 1.56, 4.2]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 38, 0.26, 0.0],
+      ["flyer", 9, 0.86, 4.9]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "2-2",
+   "region": 1,
+   "name": "여울목 화염병",
+   "map": "ford",
+   "tip": "두 입구에서 와요. 화염병은 뭉친 적에게 던져요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": ["freeze", "firebomb"],
+   "gold": 320,
+   "lives": 15,
+   "growth": 1.11,
+   "hp": 1.17,
+   "bossHp": 1.17,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 10, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 14, 0.29, 0.0],
+      ["runner", 6, 0.59, 2.0]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 16, 0.29, 0.0],
+      ["armored", 2, 1.74, 2.3]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 12, 0.29, 0.0],
+      ["flyer", 3, 0.95, 1.7],
+      ["runner", 6, 0.57, 3.2]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 18, 0.28, 0.0],
+      ["grunt", 8, 0.75, 2.5],
+      ["armored", 2, 1.69, 5.5]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 16, 0.28, 0.0],
+      ["runner", 7, 0.56, 2.2],
+      ["flyer", 4, 0.93, 4.2]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 17, 0.27, 0.0],
+      ["armored", 2, 1.65, 2.3],
+      ["grunt", 8, 0.73, 3.9]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 19, 0.27, 0.0],
+      ["flyer", 4, 0.9, 2.6],
+      ["runner", 8, 0.54, 4.4]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 20, 0.27, 0.0],
+      ["grunt", 9, 0.71, 2.7],
+      ["armored", 2, 1.61, 5.9]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 29, 0.26, 0.0],
+      ["runner", 13, 0.53, 3.8],
+      ["flyer", 6, 0.88, 7.2]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 24, 0.26, 0.0],
+      ["armored", 3, 1.56, 3.1],
+      ["grunt", 11, 0.69, 5.5]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 25, 0.26, 0.0],
+      ["flyer", 6, 0.86, 3.2],
+      ["runner", 11, 0.51, 5.8]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "2-3",
+   "region": 1,
+   "name": "갈림길 방패진",
+   "map": "canyon",
+   "tip": "길이 갈려 화력이 나뉘어요. 합쳐지는 곳에 화력을 모아요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": ["freeze", "firebomb"],
+   "gold": 330,
+   "lives": 15,
+   "growth": 1.11,
+   "hp": 1.25,
+   "bossHp": 1.25,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 10, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.76, 0.0],
+      ["swarm", 14, 0.29, 1.8]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.74, 0.0],
+      ["flyer", 4, 0.96, 1.7]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.71, 0.0],
+      ["grunt", 6, 0.76, 1.7],
+      ["swarm", 12, 0.29, 4.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.69, 0.0],
+      ["runner", 8, 0.56, 1.7],
+      ["flyer", 4, 0.94, 3.9]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.67, 0.0],
+      ["swarm", 16, 0.28, 1.7],
+      ["grunt", 7, 0.74, 3.9]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.65, 0.0],
+      ["flyer", 4, 0.92, 1.6],
+      ["runner", 8, 0.55, 3.5]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.63, 0.0],
+      ["grunt", 8, 0.72, 1.6],
+      ["swarm", 19, 0.27, 4.5]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.61, 0.0],
+      ["runner", 9, 0.54, 1.6],
+      ["flyer", 5, 0.89, 4.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.58, 0.0],
+      ["swarm", 29, 0.26, 2.4],
+      ["grunt", 13, 0.7, 6.1]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.56, 0.0],
+      ["flyer", 5, 0.87, 2.3],
+      ["runner", 11, 0.52, 4.5]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.54, 0.0],
+      ["grunt", 11, 0.68, 2.3],
+      ["swarm", 25, 0.26, 6.1]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.52, 0.0],
+      ["runner", 12, 0.51, 2.3],
+      ["flyer", 6, 0.84, 5.3]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "2-4",
+   "region": 1,
+   "name": "전쟁 북소리",
+   "map": "forest",
+   "tip": "전쟁 북은 모든 타워 공격 속도를 잠깐 두 배로. 큰 웨이브 시작에 맞춰 울려요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": ["freeze", "firebomb", "drum"],
+   "gold": 330,
+   "lives": 15,
+   "growth": 1.11,
+   "hp": 1.56,
+   "bossHp": 1.56,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 10, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 6, 0.59, 0.0],
+      ["flyer", 3, 0.98, 1.8]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 7, 0.58, 0.0],
+      ["grunt", 7, 0.77, 2.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 6, 0.57, 0.0],
+      ["swarm", 12, 0.29, 1.7],
+      ["flyer", 3, 0.95, 3.4]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 8, 0.56, 0.0],
+      ["armored", 2, 1.69, 2.2],
+      ["grunt", 8, 0.75, 3.9]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 7, 0.56, 0.0],
+      ["flyer", 4, 0.93, 2.0],
+      ["swarm", 16, 0.28, 3.8]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 8, 0.55, 0.0],
+      ["grunt", 8, 0.73, 2.2],
+      ["armored", 2, 1.65, 5.1]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 8, 0.54, 0.0],
+      ["swarm", 19, 0.27, 2.2],
+      ["flyer", 4, 0.9, 4.7]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 9, 0.54, 0.0],
+      ["armored", 2, 1.61, 2.4],
+      ["grunt", 9, 0.71, 4.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 13, 0.53, 0.0],
+      ["flyer", 6, 0.88, 3.4],
+      ["swarm", 29, 0.26, 6.1]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 11, 0.52, 0.0],
+      ["grunt", 11, 0.69, 2.9],
+      ["armored", 3, 1.56, 6.7]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 11, 0.51, 0.0],
+      ["swarm", 25, 0.26, 2.8],
+      ["flyer", 6, 0.86, 6.1]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 12, 0.51, 0.0],
+      ["armored", 3, 1.52, 3.1],
+      ["grunt", 12, 0.68, 5.3]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "2-5",
+   "region": 1,
+   "name": "협곡의 족장",
+   "map": "canyon",
+   "tip": "족장이 부하를 데려와요. 보스전 동안 주변 타워 능력을 직접 써 보세요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": ["freeze", "firebomb", "drum"],
+   "gold": 340,
+   "lives": 15,
+   "growth": 1.11,
+   "hp": 0.89,
+   "bossHp": 0.89,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 10, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 12, 0.59, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 32, 0.29, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.71, 0.0],
+      ["grunt", 8, 0.76, 1.7]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 6, 0.94, 0.0],
+      ["runner", 12, 0.56, 2.8]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 10, 0.74, 0.0],
+      ["swarm", 23, 0.28, 3.7]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 12, 0.55, 0.0],
+      ["armored", 3, 1.65, 3.3]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 28, 0.27, 0.0],
+      ["flyer", 6, 0.9, 3.8]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.61, 0.0],
+      ["grunt", 14, 0.71, 2.4]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 10, 0.88, 0.0],
+      ["runner", 19, 0.53, 4.4]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 16, 0.69, 0.0],
+      ["swarm", 36, 0.26, 5.5]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 17, 0.51, 0.0],
+      ["armored", 4, 1.54, 4.3]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 40, 0.25, 0.0],
+      ["flyer", 9, 0.84, 5.0]
+     ]
+    },
+    {
+     "groups": [
+      ["boss", 1, 1, 0],
+      ["armored", 5, 1.5, 0.0],
+      ["grunt", 19, 0.67, 3.8]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "2-6",
+   "region": 1,
+   "name": "하늘에서 포격",
+   "map": "ford",
+   "tip": "일제 포격은 맵 위 모든 적을 때려요. 떼가 가장 많이 모였을 때 써요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": ["freeze", "firebomb", "drum", "bombard"],
+   "gold": 340,
+   "lives": 15,
+   "growth": 1.11,
+   "hp": 1.22,
+   "bossHp": 1.22,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 10, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 3, 0.98, 0.0],
+      ["runner", 6, 0.59, 1.5]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 4, 0.96, 0.0],
+      ["swarm", 16, 0.29, 1.9]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 3, 0.95, 0.0],
+      ["armored", 2, 1.71, 1.4],
+      ["runner", 6, 0.57, 3.1]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 4, 0.94, 0.0],
+      ["grunt", 8, 0.75, 1.9],
+      ["swarm", 18, 0.28, 4.9]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 4, 0.93, 0.0],
+      ["runner", 7, 0.56, 1.9],
+      ["armored", 2, 1.67, 3.8]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 4, 0.92, 0.0],
+      ["swarm", 17, 0.27, 1.8],
+      ["grunt", 8, 0.73, 4.1]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 4, 0.9, 0.0],
+      ["armored", 2, 1.63, 1.8],
+      ["runner", 8, 0.54, 3.4]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 5, 0.89, 0.0],
+      ["grunt", 9, 0.71, 2.2],
+      ["swarm", 20, 0.27, 5.4]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 6, 0.88, 0.0],
+      ["runner", 13, 0.53, 2.6],
+      ["armored", 3, 1.58, 6.1]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 5, 0.87, 0.0],
+      ["swarm", 24, 0.26, 2.2],
+      ["grunt", 11, 0.69, 5.3]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 6, 0.86, 0.0],
+      ["armored", 3, 1.54, 2.6],
+      ["runner", 11, 0.51, 4.9]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 6, 0.84, 0.0],
+      ["grunt", 12, 0.68, 2.5],
+      ["swarm", 27, 0.25, 6.6]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 6, 0.83, 0.0],
+      ["runner", 13, 0.5, 2.5],
+      ["armored", 3, 1.5, 5.7]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "2-7",
+   "region": 1,
+   "name": "박쥐 구름",
+   "map": "forest",
+   "tip": "공중이 많아요. 병영·대포만 쌓으면 뚫려요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": ["freeze", "firebomb", "drum", "bombard"],
+   "gold": 340,
+   "lives": 15,
+   "growth": 1.11,
+   "hp": 1.45,
+   "bossHp": 1.45,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 10, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 3, 0.98, 0.0],
+      ["swarm", 14, 0.29, 1.5]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 4, 0.96, 0.0],
+      ["armored", 2, 1.74, 1.9]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 3, 0.95, 0.0],
+      ["grunt", 6, 0.76, 1.4],
+      ["swarm", 12, 0.29, 3.7]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 4, 0.94, 0.0],
+      ["runner", 8, 0.56, 1.9],
+      ["armored", 2, 1.69, 4.1]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 4, 0.93, 0.0],
+      ["swarm", 16, 0.28, 1.9],
+      ["grunt", 7, 0.74, 4.1]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 4, 0.92, 0.0],
+      ["armored", 2, 1.65, 1.8],
+      ["runner", 8, 0.55, 3.5]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 4, 0.9, 0.0],
+      ["grunt", 8, 0.72, 1.8],
+      ["swarm", 19, 0.27, 4.7]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 5, 0.89, 0.0],
+      ["runner", 9, 0.54, 2.2],
+      ["armored", 2, 1.61, 4.7]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 6, 0.88, 0.0],
+      ["swarm", 29, 0.26, 2.6],
+      ["grunt", 13, 0.7, 6.4]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 5, 0.87, 0.0],
+      ["armored", 3, 1.56, 2.2],
+      ["runner", 11, 0.52, 4.5]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 6, 0.86, 0.0],
+      ["grunt", 11, 0.68, 2.6],
+      ["swarm", 25, 0.26, 6.3]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 6, 0.84, 0.0],
+      ["runner", 12, 0.51, 2.5],
+      ["armored", 3, 1.52, 5.6]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 6, 0.83, 0.0],
+      ["swarm", 29, 0.25, 2.5],
+      ["grunt", 13, 0.67, 6.1]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "2-8",
+   "region": 1,
+   "name": "철갑 행군",
+   "map": "ford",
+   "tip": "방패병 대행진. 마법과 지원 타워로 방어를 깎아요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": ["freeze", "firebomb", "drum", "bombard"],
+   "gold": 350,
+   "lives": 15,
+   "growth": 1.11,
+   "hp": 1.46,
+   "bossHp": 1.46,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 10, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.76, 0.0],
+      ["flyer", 3, 0.98, 1.8]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.74, 0.0],
+      ["grunt", 7, 0.77, 1.7]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.71, 0.0],
+      ["runner", 6, 0.57, 1.7],
+      ["flyer", 3, 0.95, 3.4]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.69, 0.0],
+      ["swarm", 18, 0.28, 1.7],
+      ["grunt", 8, 0.75, 4.2]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.67, 0.0],
+      ["flyer", 4, 0.93, 1.7],
+      ["runner", 7, 0.56, 3.5]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.65, 0.0],
+      ["grunt", 8, 0.73, 1.6],
+      ["swarm", 17, 0.27, 4.6]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.63, 0.0],
+      ["runner", 8, 0.54, 1.6],
+      ["flyer", 4, 0.9, 3.8]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.61, 0.0],
+      ["swarm", 20, 0.27, 1.6],
+      ["grunt", 9, 0.71, 4.3]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.58, 0.0],
+      ["flyer", 6, 0.88, 2.4],
+      ["runner", 13, 0.53, 5.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.56, 0.0],
+      ["grunt", 11, 0.69, 2.3],
+      ["swarm", 24, 0.26, 6.1]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.54, 0.0],
+      ["runner", 11, 0.51, 2.3],
+      ["flyer", 6, 0.86, 5.1]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.52, 0.0],
+      ["swarm", 27, 0.25, 2.3],
+      ["grunt", 12, 0.68, 5.7]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.5, 0.0],
+      ["flyer", 6, 0.83, 2.2],
+      ["runner", 13, 0.5, 4.7]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 4, 1.48, 0.0],
+      ["grunt", 18, 0.66, 3.0],
+      ["swarm", 39, 0.25, 8.9]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "2-9",
+   "region": 1,
+   "name": "쉴 틈 없는 습격",
+   "map": "canyon",
+   "tip": "빠른 적이 쉬지 않고 와요. 감속과 막기를 같이 써요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": ["freeze", "firebomb", "drum", "bombard"],
+   "gold": 350,
+   "lives": 15,
+   "growth": 1.11,
+   "hp": 1.52,
+   "bossHp": 1.52,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 10, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 6, 0.59, 0.0],
+      ["grunt", 6, 0.78, 1.8]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 7, 0.58, 0.0],
+      ["swarm", 16, 0.29, 2.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 6, 0.57, 0.0],
+      ["armored", 2, 1.71, 1.7],
+      ["grunt", 6, 0.76, 3.4]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 8, 0.56, 0.0],
+      ["flyer", 4, 0.94, 2.2],
+      ["swarm", 18, 0.28, 4.1]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 7, 0.56, 0.0],
+      ["grunt", 7, 0.74, 2.0],
+      ["armored", 2, 1.67, 4.5]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 8, 0.55, 0.0],
+      ["swarm", 17, 0.27, 2.2],
+      ["flyer", 4, 0.92, 4.5]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 8, 0.54, 0.0],
+      ["armored", 2, 1.63, 2.2],
+      ["grunt", 8, 0.72, 3.8]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 9, 0.54, 0.0],
+      ["flyer", 5, 0.89, 2.4],
+      ["swarm", 20, 0.27, 4.7]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 13, 0.53, 0.0],
+      ["grunt", 13, 0.7, 3.4],
+      ["armored", 3, 1.58, 8.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 11, 0.52, 0.0],
+      ["swarm", 24, 0.26, 2.9],
+      ["flyer", 5, 0.87, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 11, 0.51, 0.0],
+      ["armored", 3, 1.54, 2.8],
+      ["grunt", 11, 0.68, 5.1]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 12, 0.51, 0.0],
+      ["flyer", 6, 0.84, 3.1],
+      ["swarm", 27, 0.25, 5.6]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 13, 0.5, 0.0],
+      ["grunt", 13, 0.67, 3.2],
+      ["armored", 3, 1.5, 7.6]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 18, 0.49, 0.0],
+      ["swarm", 39, 0.25, 4.4],
+      ["flyer", 9, 0.82, 9.3]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "2-10",
+   "region": 1,
+   "name": "협곡 수문장",
+   "map": "forest",
+   "tip": "지역 보스. 카드·아이템·보스전을 모두 써서 막아요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": ["freeze", "firebomb", "drum", "bombard"],
+   "gold": 360,
+   "lives": 15,
+   "growth": 1.11,
+   "hp": 1.56,
+   "bossHp": 1.56,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 10, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 12, 0.59, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 32, 0.29, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.71, 0.0],
+      ["grunt", 8, 0.76, 1.7]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 6, 0.94, 0.0],
+      ["runner", 12, 0.56, 2.8]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 10, 0.74, 0.0],
+      ["swarm", 23, 0.28, 3.7]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 12, 0.55, 0.0],
+      ["armored", 3, 1.65, 3.3]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 28, 0.27, 0.0],
+      ["flyer", 6, 0.9, 3.8]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.61, 0.0],
+      ["grunt", 14, 0.71, 2.4]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 10, 0.88, 0.0],
+      ["runner", 19, 0.53, 4.4]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 16, 0.69, 0.0],
+      ["swarm", 36, 0.26, 5.5]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 17, 0.51, 0.0],
+      ["armored", 4, 1.54, 4.3]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 40, 0.25, 0.0],
+      ["flyer", 9, 0.84, 5.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 5, 1.5, 0.0],
+      ["grunt", 19, 0.67, 3.8]
+     ]
+    },
+    {
+     "groups": [
+      ["boss", 1, 1, 0],
+      ["flyer", 13, 0.82, 0.0],
+      ["runner", 27, 0.49, 5.3]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "3-1",
+   "region": 2,
+   "name": "성문 앞 다리",
+   "map": "bridge",
+   "tip": "길이 짧고 건설 칸이 적어요. 칸 하나하나가 귀해요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": ["freeze", "firebomb", "drum", "bombard"],
+   "gold": 380,
+   "lives": 10,
+   "growth": 1.11,
+   "hp": 1.61,
+   "bossHp": 1.61,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 12, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 32, 0.29, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 4, 1.74, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 5, 0.95, 0.0],
+      ["runner", 10, 0.57, 2.4]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 15, 0.75, 0.0],
+      ["swarm", 32, 0.28, 5.6]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 12, 0.56, 0.0],
+      ["armored", 3, 1.67, 3.4]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 31, 0.27, 0.0],
+      ["flyer", 7, 0.92, 4.2]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 4, 1.63, 0.0],
+      ["grunt", 15, 0.72, 3.3]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 8, 0.89, 0.0],
+      ["runner", 16, 0.54, 3.6]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 23, 0.7, 0.0],
+      ["swarm", 51, 0.26, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 19, 0.52, 0.0],
+      ["armored", 5, 1.56, 4.9]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 45, 0.26, 0.0],
+      ["flyer", 10, 0.86, 5.9]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 5, 1.52, 0.0],
+      ["grunt", 22, 0.68, 3.8]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 11, 0.83, 0.0],
+      ["runner", 23, 0.5, 4.6]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 31, 0.66, 0.0],
+      ["swarm", 70, 0.25, 6.0]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "3-2",
+   "region": 2,
+   "name": "쌍둥이 성벽길",
+   "map": "twin",
+   "tip": "두 길이 끝에서야 만나요. 양쪽을 따로 막거나 끝에서 한 번에 막아요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": ["freeze", "firebomb", "drum", "bombard"],
+   "gold": 380,
+   "lives": 10,
+   "growth": 1.11,
+   "hp": 1.38,
+   "bossHp": 1.38,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 12, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 4, 1.76, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 9, 0.96, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 10, 0.76, 0.0],
+      ["swarm", 22, 0.29, 3.8]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 15, 0.56, 0.0],
+      ["armored", 4, 1.69, 4.2]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 28, 0.28, 0.0],
+      ["flyer", 6, 0.93, 3.9]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.65, 0.0],
+      ["grunt", 14, 0.73, 2.5]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 8, 0.9, 0.0],
+      ["runner", 15, 0.54, 3.6]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 16, 0.71, 0.0],
+      ["swarm", 36, 0.27, 5.7]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 23, 0.53, 0.0],
+      ["armored", 6, 1.58, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 42, 0.26, 0.0],
+      ["flyer", 10, 0.87, 5.5]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 5, 1.54, 0.0],
+      ["grunt", 20, 0.68, 3.9]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 11, 0.84, 0.0],
+      ["runner", 22, 0.51, 4.6]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 23, 0.67, 0.0],
+      ["swarm", 51, 0.25, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 31, 0.49, 0.0],
+      ["armored", 8, 1.48, 6.0]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "3-3",
+   "region": 2,
+   "name": "왕성 외곽",
+   "map": "citadel",
+   "tip": "굽이진 두 길. 길이 가까이 지나는 곳이 명당이에요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": ["freeze", "firebomb", "drum", "bombard"],
+   "gold": 390,
+   "lives": 10,
+   "growth": 1.11,
+   "hp": 1.59,
+   "bossHp": 1.59,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 12, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.76, 0.0],
+      ["grunt", 7, 0.78, 1.8]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.74, 0.0],
+      ["runner", 9, 0.58, 1.7]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.71, 0.0],
+      ["swarm", 15, 0.29, 1.7],
+      ["grunt", 7, 0.76, 3.9]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.69, 0.0],
+      ["flyer", 5, 0.94, 1.7],
+      ["runner", 10, 0.56, 4.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.67, 0.0],
+      ["grunt", 8, 0.74, 1.7],
+      ["swarm", 19, 0.28, 4.6]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.65, 0.0],
+      ["runner", 9, 0.55, 1.6],
+      ["flyer", 5, 0.92, 4.1]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.63, 0.0],
+      ["swarm", 22, 0.27, 2.4],
+      ["grunt", 10, 0.72, 5.4]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.61, 0.0],
+      ["flyer", 5, 0.89, 2.4],
+      ["runner", 11, 0.54, 4.6]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 4, 1.58, 0.0],
+      ["grunt", 15, 0.7, 3.2],
+      ["swarm", 34, 0.26, 8.4]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.56, 0.0],
+      ["runner", 13, 0.52, 2.3],
+      ["flyer", 6, 0.87, 5.7]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.54, 0.0],
+      ["swarm", 30, 0.26, 2.3],
+      ["grunt", 14, 0.68, 6.2]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 4, 1.52, 0.0],
+      ["flyer", 7, 0.84, 3.0],
+      ["runner", 14, 0.51, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 4, 1.5, 0.0],
+      ["grunt", 15, 0.67, 3.0],
+      ["swarm", 34, 0.25, 8.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 5, 1.48, 0.0],
+      ["runner", 21, 0.49, 3.7],
+      ["flyer", 10, 0.82, 8.8]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 4, 1.45, 0.0],
+      ["swarm", 38, 0.24, 2.9],
+      ["grunt", 17, 0.65, 7.5]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "3-4",
+   "region": 2,
+   "name": "공중 기습",
+   "map": "twin",
+   "tip": "박쥐 대군. 공중을 못 치는 타워만 있으면 무너져요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": ["freeze", "firebomb", "drum", "bombard"],
+   "gold": 390,
+   "lives": 10,
+   "growth": 1.11,
+   "hp": 1.58,
+   "bossHp": 1.58,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 12, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 4, 0.98, 0.0],
+      ["runner", 7, 0.59, 2.0]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 4, 0.96, 0.0],
+      ["swarm", 19, 0.29, 1.9]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 3, 0.95, 0.0],
+      ["armored", 2, 1.71, 1.4],
+      ["runner", 7, 0.57, 3.1]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 5, 0.94, 0.0],
+      ["grunt", 10, 0.75, 2.3],
+      ["swarm", 22, 0.28, 6.1]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 4, 0.93, 0.0],
+      ["runner", 8, 0.56, 1.9],
+      ["armored", 2, 1.67, 4.1]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 5, 0.92, 0.0],
+      ["swarm", 20, 0.27, 2.3],
+      ["grunt", 9, 0.73, 5.0]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 5, 0.9, 0.0],
+      ["armored", 3, 1.63, 2.2],
+      ["runner", 10, 0.54, 4.7]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 5, 0.89, 0.0],
+      ["grunt", 11, 0.71, 2.2],
+      ["swarm", 24, 0.27, 6.1]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 8, 0.88, 0.0],
+      ["runner", 15, 0.53, 3.5],
+      ["armored", 4, 1.58, 7.5]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 6, 0.87, 0.0],
+      ["swarm", 28, 0.26, 2.6],
+      ["grunt", 13, 0.69, 6.2]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 7, 0.86, 0.0],
+      ["armored", 3, 1.54, 3.0],
+      ["runner", 14, 0.51, 5.3]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 7, 0.84, 0.0],
+      ["grunt", 14, 0.68, 2.9],
+      ["swarm", 32, 0.25, 7.7]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 8, 0.83, 0.0],
+      ["runner", 15, 0.5, 3.3],
+      ["armored", 4, 1.5, 7.1]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 10, 0.82, 0.0],
+      ["swarm", 47, 0.25, 4.1],
+      ["grunt", 21, 0.66, 10.0]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 8, 0.81, 0.0],
+      ["armored", 4, 1.45, 3.2],
+      ["runner", 17, 0.48, 6.1]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "3-5",
+   "region": 2,
+   "name": "두 족장",
+   "map": "bridge",
+   "tip": "보스가 둘. 고양이는 한 번에 하나만 상대해요. 다른 하나는 타워와 아이템으로.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": ["freeze", "firebomb", "drum", "bombard"],
+   "gold": 400,
+   "lives": 10,
+   "growth": 1.11,
+   "hp": 1.5,
+   "bossHp": 1.5,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 12, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 15, 0.59, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 38, 0.29, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.71, 0.0],
+      ["grunt", 10, 0.76, 1.7]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 7, 0.94, 0.0],
+      ["runner", 15, 0.56, 3.3]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 12, 0.74, 0.0],
+      ["swarm", 28, 0.28, 4.4]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 14, 0.55, 0.0],
+      ["armored", 3, 1.65, 3.9]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 34, 0.27, 0.0],
+      ["flyer", 8, 0.9, 4.6]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 4, 1.61, 0.0],
+      ["grunt", 16, 0.71, 3.2]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 12, 0.88, 0.0],
+      ["runner", 23, 0.53, 5.3]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 19, 0.69, 0.0],
+      ["swarm", 42, 0.26, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 20, 0.51, 0.0],
+      ["armored", 5, 1.54, 5.1]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 48, 0.25, 0.0],
+      ["flyer", 11, 0.84, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["boss", 1, 1, 0],
+      ["armored", 6, 1.5, 0.0],
+      ["grunt", 23, 0.67, 4.5]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 16, 0.82, 0.0],
+      ["runner", 31, 0.49, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["boss", 1, 1, 0],
+      ["grunt", 26, 0.65, 0.0],
+      ["swarm", 57, 0.24, 6.0]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "3-6",
+   "region": 2,
+   "name": "강행군",
+   "map": "citadel",
+   "tip": "빠른 적과 떼가 겹쳐 와요. 얼음 주머니 타이밍이 승부예요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": ["freeze", "firebomb", "drum", "bombard"],
+   "gold": 400,
+   "lives": 10,
+   "growth": 1.11,
+   "hp": 1.66,
+   "bossHp": 1.66,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 12, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 7, 0.59, 0.0],
+      ["flyer", 4, 0.98, 2.1]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 9, 0.58, 0.0],
+      ["grunt", 9, 0.77, 2.6]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 7, 0.57, 0.0],
+      ["swarm", 15, 0.29, 2.0],
+      ["flyer", 3, 0.95, 4.2]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 10, 0.56, 0.0],
+      ["armored", 2, 1.69, 2.8],
+      ["grunt", 10, 0.75, 4.5]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 8, 0.56, 0.0],
+      ["flyer", 4, 0.93, 2.2],
+      ["swarm", 19, 0.28, 4.1]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 9, 0.55, 0.0],
+      ["grunt", 9, 0.73, 2.5],
+      ["armored", 2, 1.65, 5.8]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 10, 0.54, 0.0],
+      ["swarm", 22, 0.27, 2.7],
+      ["flyer", 5, 0.9, 5.7]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 11, 0.54, 0.0],
+      ["armored", 3, 1.61, 3.0],
+      ["grunt", 11, 0.71, 5.4]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 15, 0.53, 0.0],
+      ["flyer", 8, 0.88, 4.0],
+      ["swarm", 34, 0.26, 7.5]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 13, 0.52, 0.0],
+      ["grunt", 13, 0.69, 3.4],
+      ["armored", 3, 1.56, 7.9]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 14, 0.51, 0.0],
+      ["swarm", 30, 0.26, 3.6],
+      ["flyer", 7, 0.86, 7.5]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 14, 0.51, 0.0],
+      ["armored", 4, 1.52, 3.6],
+      ["grunt", 14, 0.68, 6.6]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 15, 0.5, 0.0],
+      ["flyer", 8, 0.83, 3.8],
+      ["swarm", 34, 0.25, 7.1]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 21, 0.49, 0.0],
+      ["grunt", 21, 0.66, 5.1],
+      ["armored", 5, 1.48, 11.1]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 17, 0.48, 0.0],
+      ["swarm", 38, 0.24, 4.1],
+      ["flyer", 8, 0.81, 8.6]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 18, 0.48, 0.0],
+      ["armored", 4, 1.43, 4.3],
+      ["grunt", 18, 0.64, 7.2]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "3-7",
+   "region": 2,
+   "name": "혼돈의 밤",
+   "map": "twin",
+   "tip": "모든 적이 섞여 와요. 한 가지 타워로는 못 버텨요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": ["freeze", "firebomb", "drum", "bombard"],
+   "gold": 410,
+   "lives": 10,
+   "growth": 1.11,
+   "hp": 1.47,
+   "bossHp": 1.47,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 12, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 4, 1.76, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 9, 0.96, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 10, 0.76, 0.0],
+      ["swarm", 22, 0.29, 3.8]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 15, 0.56, 0.0],
+      ["armored", 4, 1.69, 4.2]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 28, 0.28, 0.0],
+      ["flyer", 6, 0.93, 3.9]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.65, 0.0],
+      ["grunt", 14, 0.73, 2.5]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 8, 0.9, 0.0],
+      ["runner", 15, 0.54, 3.6]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 16, 0.71, 0.0],
+      ["swarm", 36, 0.27, 5.7]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 23, 0.53, 0.0],
+      ["armored", 6, 1.58, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 42, 0.26, 0.0],
+      ["flyer", 10, 0.87, 5.5]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 5, 1.54, 0.0],
+      ["grunt", 20, 0.68, 3.9]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 11, 0.84, 0.0],
+      ["runner", 22, 0.51, 4.6]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 23, 0.67, 0.0],
+      ["swarm", 51, 0.25, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 31, 0.49, 0.0],
+      ["armored", 8, 1.48, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 57, 0.24, 0.0],
+      ["flyer", 13, 0.81, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 7, 1.43, 0.0],
+      ["grunt", 27, 0.64, 5.0]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "3-8",
+   "region": 2,
+   "name": "다리 위 결전",
+   "map": "bridge",
+   "tip": "짧은 길, 단단한 적, 보스까지. 골드 아이템 아끼지 마세요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": ["freeze", "firebomb", "drum", "bombard"],
+   "gold": 410,
+   "lives": 10,
+   "growth": 1.11,
+   "hp": 1.7,
+   "bossHp": 1.7,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 12, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.76, 0.0],
+      ["runner", 7, 0.59, 1.8]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.74, 0.0],
+      ["swarm", 19, 0.29, 1.7]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.71, 0.0],
+      ["flyer", 3, 0.95, 1.7],
+      ["runner", 7, 0.57, 3.1]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.69, 0.0],
+      ["grunt", 10, 0.75, 1.7],
+      ["swarm", 22, 0.28, 5.4]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.67, 0.0],
+      ["runner", 8, 0.56, 1.7],
+      ["flyer", 4, 0.93, 3.9]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.65, 0.0],
+      ["swarm", 20, 0.27, 1.6],
+      ["grunt", 9, 0.73, 4.3]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.63, 0.0],
+      ["flyer", 5, 0.9, 2.4],
+      ["runner", 10, 0.54, 4.7]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.61, 0.0],
+      ["grunt", 11, 0.71, 2.4],
+      ["swarm", 24, 0.27, 6.3]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 4, 1.58, 0.0],
+      ["runner", 15, 0.53, 3.2],
+      ["flyer", 8, 0.88, 7.1]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.56, 0.0],
+      ["swarm", 28, 0.26, 2.3],
+      ["grunt", 13, 0.69, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 3, 1.54, 0.0],
+      ["flyer", 7, 0.86, 2.3],
+      ["runner", 14, 0.51, 5.3]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 4, 1.52, 0.0],
+      ["grunt", 14, 0.68, 3.0],
+      ["swarm", 32, 0.25, 7.8]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 4, 1.5, 0.0],
+      ["runner", 15, 0.5, 3.0],
+      ["flyer", 8, 0.83, 6.8]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 5, 1.48, 0.0],
+      ["swarm", 47, 0.25, 3.7],
+      ["grunt", 21, 0.66, 9.6]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 4, 1.45, 0.0],
+      ["flyer", 8, 0.81, 2.9],
+      ["runner", 17, 0.48, 6.1]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 4, 1.43, 0.0],
+      ["grunt", 18, 0.64, 2.9],
+      ["swarm", 40, 0.24, 8.6]
+     ]
+    },
+    {
+     "groups": [
+      ["boss", 1, 1, 0],
+      ["armored", 5, 1.41, 0.0],
+      ["runner", 19, 0.47, 3.5],
+      ["flyer", 9, 0.78, 8.0]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "3-9",
+   "region": 2,
+   "name": "마지막 성벽",
+   "map": "citadel",
+   "tip": "무너지면 왕성. 모든 걸 쏟아부어요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": ["freeze", "firebomb", "drum", "bombard"],
+   "gold": 420,
+   "lives": 10,
+   "growth": 1.11,
+   "hp": 1.62,
+   "bossHp": 1.62,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 12, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 15, 0.78, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 17, 0.58, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 22, 0.29, 0.0],
+      ["flyer", 5, 0.95, 3.2]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 4, 1.69, 0.0],
+      ["grunt", 15, 0.75, 3.4]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 6, 0.93, 0.0],
+      ["runner", 12, 0.56, 2.8]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 14, 0.73, 0.0],
+      ["swarm", 31, 0.27, 5.1]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 15, 0.54, 0.0],
+      ["armored", 4, 1.63, 4.1]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 36, 0.27, 0.0],
+      ["flyer", 8, 0.89, 4.9]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 6, 1.58, 0.0],
+      ["grunt", 23, 0.7, 4.7]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 10, 0.87, 0.0],
+      ["runner", 19, 0.52, 4.3]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 20, 0.68, 0.0],
+      ["swarm", 45, 0.26, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 22, 0.51, 0.0],
+      ["armored", 5, 1.52, 5.6]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 51, 0.25, 0.0],
+      ["flyer", 11, 0.83, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 8, 1.48, 0.0],
+      ["grunt", 31, 0.66, 5.9]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 13, 0.81, 0.0],
+      ["runner", 26, 0.48, 5.3]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 27, 0.64, 0.0],
+      ["swarm", 60, 0.24, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["boss", 1, 1, 0],
+      ["runner", 28, 0.47, 0.0],
+      ["armored", 7, 1.41, 6.0]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "3-10",
+   "region": 2,
+   "name": "쥐 군단 총공격",
+   "map": "citadel",
+   "tip": "최종 결전. 보스 셋이 차례로 와요. 타워·영웅·카드·아이템을 모두 전략적으로 써야 이겨요.",
+   "towers": ["arrow", "barracks", "cannon", "magic", "trap", "support"],
+   "specials": true,
+   "cards": true,
+   "items": ["freeze", "firebomb", "drum", "bombard"],
+   "gold": 450,
+   "lives": 10,
+   "growth": 1.11,
+   "hp": 1.47,
+   "bossHp": 1.47,
+   "waves": [
+    {
+     "groups": [
+      ["grunt", 12, 0.79, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 15, 0.59, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 38, 0.29, 0.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 2, 1.71, 0.0],
+      ["grunt", 10, 0.76, 1.7]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 7, 0.94, 0.0],
+      ["runner", 15, 0.56, 3.3]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 12, 0.74, 0.0],
+      ["swarm", 28, 0.28, 4.4]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 14, 0.55, 0.0],
+      ["armored", 3, 1.65, 3.9]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 34, 0.27, 0.0],
+      ["flyer", 8, 0.9, 4.6]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 4, 1.61, 0.0],
+      ["grunt", 16, 0.71, 3.2]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 12, 0.88, 0.0],
+      ["runner", 23, 0.53, 5.3]
+     ]
+    },
+    {
+     "groups": [
+      ["grunt", 19, 0.69, 0.0],
+      ["swarm", 42, 0.26, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 20, 0.51, 0.0],
+      ["armored", 5, 1.54, 5.1]
+     ]
+    },
+    {
+     "groups": [
+      ["swarm", 48, 0.25, 0.0],
+      ["flyer", 11, 0.84, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 6, 1.5, 0.0],
+      ["grunt", 23, 0.67, 4.5]
+     ]
+    },
+    {
+     "groups": [
+      ["flyer", 16, 0.82, 0.0],
+      ["runner", 31, 0.49, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["boss", 1, 1, 0],
+      ["grunt", 26, 0.65, 0.0],
+      ["swarm", 57, 0.24, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["runner", 27, 0.48, 0.0],
+      ["armored", 7, 1.43, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["boss", 1, 1, 0],
+      ["swarm", 62, 0.24, 0.0],
+      ["flyer", 14, 0.78, 6.0]
+     ]
+    },
+    {
+     "groups": [
+      ["armored", 7, 1.39, 0.0],
+      ["grunt", 29, 0.62, 4.9]
+     ]
+    },
+    {
+     "groups": [
+      ["boss", 1, 1, 0],
+      ["flyer", 20, 0.76, 0.0],
+      ["runner", 40, 0.46, 6.0]
+     ]
+    }
+   ]
+  }
+ ]
+}
