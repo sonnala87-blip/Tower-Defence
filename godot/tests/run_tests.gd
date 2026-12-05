@@ -154,6 +154,44 @@ func campaign() -> void:
 	var g3 := c.make_game("3-1", "hardcore")
 	check("별은 그 판의 시작 생명 기준", g3.start_lives == g3.lives and g3.start_lives == 5)
 
+	# 난이도별 판 크기: 하드·하드코어는 더 큰 판, 더 긴 길 (MapScale)
+	var sn := c.board_size("normal")
+	var sh := c.board_size("hard")
+	var sx := c.board_size("hardcore")
+	check("판 크기: 노멀 16×9 < 하드 < 하드코어", sn == Vector2i(16, 9) and sh.x > sn.x and sh.y > sn.y and sx.x > sh.x and sx.y > sh.y, [sn, sh, sx])
+	var sbad := []
+	for m0 in c.def.maps + DATA.maps:
+		var mn := c.map_def(m0.id, "normal")
+		var gn0 := TDGame.new(DATA, "", mn)
+		for d in ["hard", "hardcore"]:
+			var md := c.map_def(m0.id, d)
+			var gd := TDGame.new(DATA, "", md)
+			var sz := c.board_size(d)
+			if gd.cols != sz.x or gd.rows != sz.y:
+				sbad.append("%s %s 크기 %dx%d" % [m0.id, d, gd.cols, gd.rows])
+			if md.paths.size() != mn.paths.size():
+				sbad.append(m0.id + " 길 수가 다름")
+			for pi in range(md.paths.size()):
+				var pts: Array = md.paths[pi]
+				if int(pts[0][0]) != -1 or int(pts[pts.size() - 1][0]) != gd.cols:
+					sbad.append("%s %s 길이 왼쪽 밖에서 성 쪽 밖으로 가지 않음" % [m0.id, d])
+				for i in range(pts.size() - 1):
+					if int(pts[i][0]) != int(pts[i + 1][0]) and int(pts[i][1]) != int(pts[i + 1][1]):
+						sbad.append(m0.id + " 대각선 길")
+				if gd.paths[pi].total < gn0.paths[pi].total * 1.15:
+					sbad.append("%s %s 길이 충분히 길어지지 않음 %.1f → %.1f" % [m0.id, d, gn0.paths[pi].total, gd.paths[pi].total])
+			for b in md.blocked:
+				if gd.is_path(int(b[0]), int(b[1])) or int(b[0]) >= gd.cols or int(b[1]) >= gd.rows:
+					sbad.append("%s %s 막힌 칸이 길 위/판 밖 %s" % [m0.id, d, b])
+			if JSON.stringify(md) != JSON.stringify(c.map_def(m0.id, d)):
+				sbad.append(m0.id + " 열 때마다 맵이 다름")
+	check("큰 판: 모든 맵이 난이도 크기로 늘고, 길은 가로세로로 더 길게, 막힌 칸은 길 밖, 늘 같은 모양", sbad.is_empty(), sbad)
+	var gbig := c.make_game("3-3", "hardcore")
+	check("하드코어 스테이지 판은 하드코어 크기, 노멀 맵 데이터는 그대로", gbig.cols == sx.x and gbig.rows == sx.y and int(c.map_def("citadel").get("cols", 16)) == 16 and c.make_game("3-3").cols == 16)
+	var kh := c.size_hp(c.stage("3-3"), "hard")
+	var gh2 := c.make_game("3-3", "hard")
+	check("큰 판 체력 보정(sizeHp)이 적 체력 배율에 들어감", is_equal_approx(gh2.hp_mult, float(c.stage("3-3").hp) * 1.25 * kh), [gh2.hp_mult, kh])
+
 
 func endless_mode() -> void:
 	print("무한 디펜스")
@@ -179,7 +217,7 @@ func endless_mode() -> void:
 	g2.update(0.05)
 	check("단계 사이 준비 시간은 무한 디펜스 값, 일찍 누르면 남은 초 × 5골드", g2.phase == "prep" and is_equal_approx(float(g2.prep_timer), float(c.endless_cfg().prepTime)) and g2.early_bonus() == int(c.endless_cfg().prepTime) * int(c.endless_cfg().earlyGoldPerSec), [g2.prep_timer, g2.early_bonus()])
 	var gh := c.make_endless("citadel", "hardcore", 5)
-	check("무한 디펜스도 난이도 배율 (하드코어 체력↑ 생명 절반)", gh.hp_mult > g.hp_mult and gh.lives == g.lives / 2)
+	check("무한 디펜스도 난이도 배율 (하드코어 체력↑ 생명 절반, 큰 판)", gh.hp_mult > g.hp_mult and gh.lives == g.lives / 2 and gh.cols == c.board_size("hardcore").x and g.cols == 16)
 	var r1 := c.record_endless("normal", 9)
 	var r2 := c.record_endless("normal", 25)
 	var r3 := c.record_endless("normal", 22)

@@ -213,7 +213,7 @@ func _show_stage(id: String) -> void:
 	for ty in s.towers:
 		names.append(camp.data.towers[ty].name.replace(" 타워", ""))
 	var lines := [
-		"맵: %s · %d웨이브 · %s" % [_map_name(camp.map_def(s.map).name), s.waves.size(), camp.difficulty(diff).name],
+		"맵: %s (%d×%d 판) · %d웨이브 · %s" % [_map_name(camp.map_def(s.map).name), camp.board_size(diff).x, camp.board_size(diff).y, s.waves.size(), camp.difficulty(diff).name],
 		"시작 골드 %d · 생명 %d" % [o.start_gold, o.start_lives],
 		"타워: " + ", ".join(names) + ("" if s.specials else " (특화 전직 없음)"),
 	]

@@ -9,6 +9,7 @@ extends SceneTree
 ##   --diff normal|hard|hardcore
 ##   --hp 1.4           스테이지 체력 배율 덮어쓰기 (곡선 맞추기용)
 ##   --json             한 줄 JSON 으로 출력
+##   --small            난이도와 상관없이 노멀 크기(16×9) 판에서 (큰 판 보정 sizeHp 맞추기용: tools/calibrate_sizes.py)
 ##   --no-items         숙련 봇도 골드 아이템을 안 씀 (아이템이 꼭 필요한지 확인용)
 ##   --endless citadel  무한 디펜스 (맵 id). 결과는 버틴 단계. --wait 이면 다음 단계를 일찍 안 누름
 ## 각 실력마다 빌드 오더 여러 개를 해 보고 가장 잘한 판을 고른다 (사람은 맵을 보고 고르므로).
@@ -34,6 +35,7 @@ var camp: Campaign
 var endless_map := ""
 var wait := false
 var no_items := false
+var small := false
 
 
 func _init() -> void:
@@ -59,6 +61,7 @@ func _init() -> void:
 			endless_map = args[i + 1]
 	wait = "--wait" in args
 	no_items = "--no-items" in args
+	small = "--small" in args
 	if endless_map != "":
 		var row2 := {"endless": endless_map, "diff": diff, "wait": wait}
 		for t in tiers:
@@ -110,6 +113,9 @@ static func score(r: Dictionary) -> float:
 
 func run(id: String, tier: int, diff: String, hp: float, prof: Dictionary, items_on := false) -> Dictionary:
 	var g := camp.make_game(id, diff, 7) if endless_map == "" else camp.make_endless(endless_map, diff, 7)
+	if small and endless_map == "":
+		g = TDGame.new(DATA, "", camp.map_def(camp.stage(id).map))
+		g.setup_run(camp.battle_opts(id, diff, 7))
 	if hp > 0 and endless_map != "":
 		var d0 := camp.difficulty(diff)
 		g.hp_mult = hp * float(d0.hp)
