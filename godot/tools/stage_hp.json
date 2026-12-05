@@ -223,30 +223,54 @@
  "3-6": {
   "hp": 1.66,
   "bossHp": 1.66,
-  "edge": 1.8
+  "edge": 1.8,
+  "sizeHp": {
+   "hard": 1.16,
+   "hardcore": 1.31
+  }
  },
  "3-7": {
   "hp": 1.47,
   "bossHp": 1.47,
-  "edge": 1.58
+  "edge": 1.58,
+  "sizeHp": {
+   "hard": 1.01,
+   "hardcore": 1.03
+  }
  },
  "3-8": {
   "hp": 1.7,
   "bossHp": 1.7,
-  "edge": 1.8
+  "edge": 1.8,
+  "sizeHp": {
+   "hard": 1.11,
+   "hardcore": 1.28
+  }
  },
  "3-9": {
   "hp": 1.62,
   "bossHp": 1.62,
-  "edge": 1.69
+  "edge": 1.69,
+  "sizeHp": {
+   "hard": 1.01,
+   "hardcore": 1.06
+  }
  },
  "3-10": {
   "hp": 1.47,
   "bossHp": 1.47,
-  "edge": 1.45
+  "edge": 1.45,
+  "sizeHp": {
+   "hard": 1.08,
+   "hardcore": 1.03
+  }
  },
  "endless": {
   "hp": 1.3,
-  "growth": 1.11
+  "growth": 1.11,
+  "sizeHp": {
+   "hard": 1.06,
+   "hardcore": 1.06
+  }
  }
 }
