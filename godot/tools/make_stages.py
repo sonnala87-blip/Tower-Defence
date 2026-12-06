@@ -38,6 +38,10 @@ MAPS = [
      "blocked": [[0, 4], [1, 4], [2, 4], [6, 4], [10, 4], [15, 0], [15, 8], [11, 0], [11, 8], [6, 0], [6, 8]]},
 ]
 
+# 난이도별 판 크기 (칸). 맵은 16×9 로 그리고, 하드·하드코어는 게임이 이 크기로 늘린다 (scripts/sim/map_scale.gd).
+# 큰 판은 길이 길고 지을 칸이 많아 쉬워지므로, 스테이지마다 sizeHp(체력 보정)를 tools/calibrate_sizes.py 로 맞춘다.
+SIZES = {"normal": (16, 9), "hard": (20, 11), "hardcore": (25, 14)}
+
 REGIONS = [
     {"id": "r1", "name": "1장 · 펠리시아 외곽 들판", "desc": "타워와 적을 하나씩 배워요.", "lives": 20, "growth": 1.10},
     {"id": "r2", "name": "2장 · 안개 협곡", "desc": "골드 아이템과 갈림길. 배운 것을 섞어 써요.", "lives": 15, "growth": 1.11},
@@ -181,25 +185,32 @@ def main():
         region = int(sid.split("-")[0]) - 1
         rg = REGIONS[region]
         h = hp.get(sid, {})
-        stages.append({
+        st_out = {
             "id": sid, "region": region, "name": name, "map": mp, "tip": tip,
             "towers": towers, "specials": specials, "cards": cards, "items": items,
             "gold": gold, "lives": rg["lives"], "growth": rg["growth"],
             "hp": h.get("hp", 1.0), "bossHp": h.get("bossHp", 1.0),
             "waves": make_waves(i, n, featured, bosses, region),
-        })
+        }
+        if h.get("sizeHp"):
+            st_out["sizeHp"] = h["sizeHp"]
+        stages.append(st_out)
     out = {
         "_doc": "캠페인 스테이지. 처음 초안은 tools/make_stages.py, 체력 배율은 밸런스 봇으로 맞춤 (tools/stage_bot.gd).",
         "difficulties": [
-            {"id": "normal", "name": "노멀", "desc": "스테이지 기본 난이도", "hp": 1.0, "gold": 1.0, "lives": 1.0, "reward": 30},
-            {"id": "hard", "name": "하드", "desc": "적 체력 +25%, 시작 골드 -10%", "hp": 1.25, "gold": 0.9, "lives": 1.0, "reward": 60},
-            {"id": "hardcore", "name": "하드코어", "desc": "적 체력 +50%, 시작 골드 -15%, 생명 절반", "hp": 1.5, "gold": 0.85, "lives": 0.5, "reward": 120},
+            {"id": "normal", "name": "노멀", "desc": "스테이지 기본 난이도 (16×9 판)", "hp": 1.0, "gold": 1.0, "lives": 1.0, "reward": 30,
+             "cols": SIZES["normal"][0], "rows": SIZES["normal"][1]},
+            {"id": "hard", "name": "하드", "desc": "더 큰 %d×%d 판, 더 긴 길. 적 체력 +25%%, 시작 골드 -10%%" % SIZES["hard"], "hp": 1.25, "gold": 0.9, "lives": 1.0, "reward": 60,
+             "cols": SIZES["hard"][0], "rows": SIZES["hard"][1]},
+            {"id": "hardcore", "name": "하드코어", "desc": "가장 큰 %d×%d 판. 적 체력 +50%%, 시작 골드 -15%%, 생명 절반" % SIZES["hardcore"], "hp": 1.5, "gold": 0.85, "lives": 0.5, "reward": 120,
+             "cols": SIZES["hardcore"][0], "rows": SIZES["hardcore"][1]},
         ],
         "endless": {
             "_doc": "무한 디펜스. hp 는 밸런스 봇으로 맞춤 (tools/endless_bot 결과).",
             "maps": ["citadel", "twin", "bridge", "canyon", "plains"],
             "gold": 400, "lives": 20, "prepTime": 12, "earlyGoldPerSec": 5, "cardEvery": 10,
             "hp": hp.get("endless", {}).get("hp", 1.0), "growth": hp.get("endless", {}).get("growth", 1.11),
+            "sizeHp": hp.get("endless", {}).get("sizeHp", {}),
             "budgetBase": 12, "budgetPerWave": 3.0,
             "milestone": 10,
         },
