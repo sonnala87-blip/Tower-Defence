@@ -89,25 +89,45 @@ func diff_index(id: String) -> int:
 	return 0
 
 
-## 맵 정의: 스테이지 전용 맵(stages.json) → 없으면 balance.json 맵
-func map_def(map_id: String) -> Dictionary:
-	for m in def.get("maps", []):
-		if m.id == map_id:
-			return m
-	for m in data.maps:
-		if m.id == map_id:
-			return m
-	return data.maps[0]
+## 맵 정의: 스테이지 전용 맵(stages.json) → 없으면 balance.json 맵.
+## 난이도에 판 크기(cols/rows)가 있으면 그 크기로 늘린 맵 (하드·하드코어는 더 큰 판, 더 긴 길)
+func map_def(map_id: String, diff_id: String = "normal") -> Dictionary:
+	var m: Dictionary = data.maps[0]
+	var found := false
+	for mm in def.get("maps", []):
+		if mm.id == map_id:
+			m = mm
+			found = true
+			break
+	if not found:
+		for mm in data.maps:
+			if mm.id == map_id:
+				m = mm
+				break
+	var sz := board_size(diff_id)
+	return MapScale.scaled(m, sz.x, sz.y, int(data.grid.cols), int(data.grid.rows))
+
+
+## 난이도별 판 크기 (칸 수). 난이도에 없으면 balance.json 의 grid (16×9)
+func board_size(diff_id: String) -> Vector2i:
+	var d := difficulty(diff_id)
+	return Vector2i(int(d.get("cols", data.grid.cols)), int(d.get("rows", data.grid.rows)))
+
+
+## 큰 판 보정: 길이 길고 지을 칸이 많아 쉬워지는 만큼 적 체력을 더 준다 (tools/calibrate_sizes.py 로 맞춤)
+func size_hp(s: Dictionary, diff_id: String) -> float:
+	return float(s.get("sizeHp", {}).get(diff_id, 1.0))
 
 
 ## TDGame.setup_run 에 넘길 설정
 func battle_opts(id: String, diff_id: String = "normal", seed := 1) -> Dictionary:
 	var s := stage(id)
 	var d := difficulty(diff_id)
+	var k := size_hp(s, diff_id)
 	return {
 		"waves": s.waves,
-		"hp_mult": float(s.get("hp", 1.0)) * float(d.hp),
-		"boss_hp_mult": float(s.get("bossHp", 1.0)) * float(d.hp),
+		"hp_mult": float(s.get("hp", 1.0)) * float(d.hp) * k,
+		"boss_hp_mult": float(s.get("bossHp", 1.0)) * float(d.hp) * k,
 		"hp_growth": float(s.get("growth", -1.0)),
 		"towers": s.get("towers", []),
 		"specials": bool(s.get("specials", true)),
@@ -122,7 +142,7 @@ func battle_opts(id: String, diff_id: String = "normal", seed := 1) -> Dictionar
 ## 스테이지 판 만들기 (봇·테스트·화면 공용)
 func make_game(id: String, diff_id: String = "normal", seed := 1) -> TDGame:
 	var s := stage(id)
-	var g := TDGame.new(data, "", map_def(s.map))
+	var g := TDGame.new(data, "", map_def(s.map, diff_id))
 	g.setup_run(battle_opts(id, diff_id, seed))
 	return g
 
@@ -186,7 +206,7 @@ func endless_cfg() -> Dictionary:
 
 
 func make_endless(map_id: String, diff_id: String, seed := 1) -> TDGame:
-	var g := TDGame.new(data, "", map_def(map_id))
+	var g := TDGame.new(data, "", map_def(map_id, diff_id))
 	Endless.new(endless_cfg(), seed).setup(g, difficulty(diff_id))
 	return g
 

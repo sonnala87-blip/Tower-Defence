@@ -55,7 +55,8 @@ func wave(k: int) -> Dictionary:
 
 ## TDGame 에 무한 웨이브를 연결
 func setup(g: TDGame, diff: Dictionary) -> void:
-	var hp := float(cfg.get("hp", 1.0)) * float(diff.get("hp", 1.0))
+	# sizeHp: 난이도가 높으면 판이 커서(길이 길어) 쉬워지는 만큼 보정 (tools/calibrate_sizes.py)
+	var hp := float(cfg.get("hp", 1.0)) * float(diff.get("hp", 1.0)) * float(cfg.get("sizeHp", {}).get(str(diff.get("id", "")), 1.0))
 	g.setup_run({
 		"waves": [],
 		"hp_mult": hp,
