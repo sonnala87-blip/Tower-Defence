@@ -4,7 +4,7 @@ extends SceneTree
 ## 실행 (화면이 없는 서버에서는 xvfb-run 으로):
 ##   godot --path . -s res://tools/shots.gd -- --size=1920x1080 --tag=pc
 ##   godot --path . -s res://tools/shots.gd -- --size=2400x1080 --tag=mobile --touch
-## 장면: start(시작 화면), plan(타워 짓고 웨이브 진행 + 타워 선택), duel(보스전),
+## 장면: start(시작 화면), plan(타워 짓고 웨이브 진행 + 타워 선택), boss(보스 등장, 위 배너가 보스 체력), duel(보스전),
 ##       shop(전투 중 상점: 얼음 결정 겨누기), bombard(왕국 포격 예고),
 ##       card(전장 카드 고르기), result(원정 결과 화면 남은 진행), map(원정 지도), merchant(상인)
 
@@ -97,6 +97,9 @@ func _run() -> void:
 	main.hide_panel()
 	# 보스전
 	g.debug_spawn_boss()
+	await advance(0.5)
+	if want("boss"):
+		await shot("boss")  # 보스가 맵에 있으면 위 배너가 보스 체력 막대로 바뀜
 	for i in 40:
 		await advance(0.25)
 		if g.duel != null:

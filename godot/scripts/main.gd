@@ -45,7 +45,9 @@ var ov_next: Button
 # UI
 var ui: CanvasLayer
 var root_ui: Control
-var topbar: PanelContainer
+var topbar: Control
+var banner: WaveBanner
+var crowns_l: Label
 var gold_l: Label
 var lives_l: Label
 var wave_l: Label
@@ -157,53 +159,76 @@ func _build_ui() -> void:
 	floaters.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root_ui.add_child(floaters)
 
-	# ---- 위쪽 막대 ----
-	topbar = PanelContainer.new()
-	topbar.add_theme_stylebox_override("panel", UIKit.box(Color(20 / 255.0, 24 / 255.0, 36 / 255.0, 0.75), Color(0, 0, 0, 0), 0, 0, 10))
+	# ---- 위쪽 (G1e 카툰풍): 왼쪽 메뉴·생명, 가운데 웨이브 배너, 오른쪽 웨이브 시작·배속·일시정지 ----
+	topbar = Control.new()
 	topbar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	topbar.custom_minimum_size = Vector2(0, 66)
 	topbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root_ui.add_child(topbar)
-	var tb := HBoxContainer.new()
-	tb.add_theme_constant_override("separation", 14)
-	tb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	topbar.add_child(tb)
-	gold_l = _stat(tb, Color("fbc02d"), "골드")
-	lives_l = _stat(tb, Color("ff5252"), "생명")
-	wave_l = UIKit.label("웨이브 0/15", 16, UIKit.MUTED)
-	tb.add_child(wave_l)
-	var sp := Control.new()
-	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tb.add_child(sp)
-	btn_start = UIKit.button("웨이브 시작", 16)
-	UIKit.tint_button(btn_start, UIKit.PRIMARY, Color("6c9bff"))
-	btn_start.custom_minimum_size.x = 170
+	var left := HBoxContainer.new()
+	left.add_theme_constant_override("separation", 10)
+	left.position = Vector2(12, 10)
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	topbar.add_child(left)
+	btn_menu = UIKit.button("≡", 24, 48)
+	btn_menu.tooltip_text = "메뉴"
+	UIKit.toon_button(btn_menu, Color("6b7bd6"), 16)
+	btn_menu.pressed.connect(func(): show_start_screen("일시정지", "맵을 고르면 새로 시작해요.", "menu"))
+	left.add_child(btn_menu)
+	lives_l = _pill(left, "ui.heart", UIKit.BERRY, "생명 (적이 성에 닿으면 줄어요)")
+	wave_l = UIKit.toon_label("", 15, Color.WHITE, 5)
+	wave_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	left.add_child(wave_l)
+	banner = WaveBanner.new()
+	banner.anchor_left = 0.5
+	banner.anchor_right = 0.5
+	banner.offset_left = -WaveBanner.W / 2
+	banner.offset_right = WaveBanner.W / 2
+	banner.offset_top = 4
+	banner.offset_bottom = 4 + WaveBanner.H
+	topbar.add_child(banner)
+	var right := HBoxContainer.new()
+	right.add_theme_constant_override("separation", 8)
+	right.anchor_left = 1.0
+	right.anchor_right = 1.0
+	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	right.offset_right = -12
+	right.offset_top = 10
+	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	topbar.add_child(right)
+	btn_start = UIKit.button("웨이브 시작", 17, 48)
+	UIKit.toon_button(btn_start, UIKit.ORANGE, 16)
+	btn_start.custom_minimum_size.x = 176
 	btn_start.pressed.connect(start_wave)
-	btn_speed = UIKit.button("1x")
+	btn_speed = UIKit.button("1x", 18, 48)
 	btn_speed.tooltip_text = "배속 (F)"
+	UIKit.toon_button(btn_speed, Color("3fa9f5"), 16)
 	btn_speed.pressed.connect(func():
 		speed = 2 if speed == 1 else 1
 		update_hud())
-	btn_pause = UIKit.button("II")
+	btn_pause = UIKit.button("II", 18, 48)
 	btn_pause.tooltip_text = "일시정지 (P)"
+	UIKit.toon_button(btn_pause, Color("3fa9f5"), 16)
 	btn_pause.pressed.connect(toggle_pause)
-	btn_menu = UIKit.button("≡")
-	btn_menu.tooltip_text = "메뉴"
-	btn_menu.pressed.connect(func(): show_start_screen("일시정지", "맵을 고르면 새로 시작해요.", "menu"))
-	for b in [btn_start, btn_speed, btn_pause, btn_menu]:
-		tb.add_child(b)
+	for bt in [btn_start, btn_speed, btn_pause]:
+		right.add_child(bt)
 
 	hint = UIKit.label("타워 카드를 끌어 길 옆 풀밭에 지으세요. 영웅 고양이는 끌어서 길목으로 옮겨요.", 14)
-	hint.add_theme_stylebox_override("normal", UIKit.box(Color(20 / 255.0, 24 / 255.0, 36 / 255.0, 0.75), Color(0, 0, 0, 0), 10, 0, 12))
+	hint.add_theme_stylebox_override("normal", UIKit.toon_box(Color("2f2a3d", 0.9), 14, 3, 14, UIKit.INK, 3))
 	hint.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	hint.position.y = 64
+	hint.position.y = 134
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root_ui.add_child(hint)
 
 	# ---- 아래쪽 카드 ----
 	roster_bg = Panel.new()
-	roster_bg.add_theme_stylebox_override("panel", UIKit.box(Color(20 / 255.0, 24 / 255.0, 36 / 255.0, 0.85), Color(0, 0, 0, 0), 0, 0, 0))
+	var rbs := UIKit.box(Color("5a3d2b", 0.94), UIKit.INK, 0, 0, 0)
+	rbs.border_width_top = 4
+	rbs.set_corner_radius_all(0)
+	rbs.corner_radius_top_left = 22
+	rbs.corner_radius_top_right = 22
+	roster_bg.add_theme_stylebox_override("panel", rbs)
 	roster_bg.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	roster_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root_ui.add_child(roster_bg)
@@ -211,8 +236,23 @@ func _build_ui() -> void:
 	roster.alignment = BoxContainer.ALIGNMENT_CENTER
 	roster.add_theme_constant_override("separation", 8)
 	roster.set_anchors_preset(Control.PRESET_FULL_RECT)
+	roster.offset_top = 7
+	roster.offset_bottom = -5
 	roster.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	roster_bg.add_child(roster)
+	# 왼쪽: 골드(이번 판) + 왕국 골드(남는 재화)
+	var res := VBoxContainer.new()
+	res.alignment = BoxContainer.ALIGNMENT_CENTER
+	res.add_theme_constant_override("separation", 4)
+	res.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	roster.add_child(res)
+	gold_l = _pill(res, "ui.coin", Color("fbc02d"), "골드: 이번 판에서 타워·아이템에 써요", 36)
+	crowns_l = _pill(res, "ui.gem", UIKit.SKY, "왕국 골드: 스테이지를 처음 깨면 받는, 판이 끝나도 남는 재화", 36)
+	crowns_l.add_theme_font_size_override("font_size", 15)
+	var res_gap := Control.new()
+	res_gap.custom_minimum_size = Vector2(4, 0)
+	res_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	roster.add_child(res_gap)
 	for type in TYPES:
 		var d: Dictionary = DATA.towers[type]
 		var c := TowerCard.new()
@@ -236,9 +276,9 @@ func _build_ui() -> void:
 	# ---- 전투 중 상점 (일회용 아이템, 그 판에서 번 골드로 삼) ----
 	shop_sep = VBoxContainer.new()
 	shop_sep.alignment = BoxContainer.ALIGNMENT_CENTER
-	shop_sep.custom_minimum_size = Vector2(34, 0)
+	shop_sep.custom_minimum_size = Vector2(26, 0)
 	shop_sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sep_l := UIKit.label("상\n점", 13, UIKit.GOLD)
+	var sep_l := UIKit.toon_label("상\n점", 15, UIKit.ACCENT, 5)
 	sep_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sep_l.tooltip_text = "전투 중 상점: 웨이브 중에 골드로 사서 바로 써요"
 	sep_l.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -247,8 +287,9 @@ func _build_ui() -> void:
 	for it in DATA.get("items", {}).get("list", []):
 		var ic := TowerCard.new()
 		ic.setup("item:" + str(it.id), it.name, "%dG" % int(it.cost), Color(it.color), str(it.get("key", "")))
-		ic.custom_minimum_size = Vector2(84, 84)
+		ic.custom_minimum_size = Vector2(80, 88)
 		ic.tooltip_text = it.desc
+		ic.icon_tex = assets.icon("item." + str(it.id))
 		ic.down.connect(_on_card_down)
 		ic.moved.connect(func(_c, p): _pointer_move(p, true))
 		ic.up.connect(func(_c, p): _pointer_up(p))
@@ -260,7 +301,10 @@ func _build_ui() -> void:
 	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	panel.custom_minimum_size = Vector2(260, 0)
-	panel.position = Vector2(-270, 66)
+	panel.offset_right = -12
+	panel.offset_left = -272
+	panel.offset_top = 76
+	panel.add_theme_stylebox_override("panel", UIKit.toon_box(UIKit.NAVY, 16, 3, 12, UIKit.GOLD, 4))
 	root_ui.add_child(panel)
 	var pv := VBoxContainer.new()
 	pv.add_theme_constant_override("separation", 6)
@@ -328,21 +372,47 @@ func _build_ui() -> void:
 	root_ui.add_child(stage_ui)
 
 
-func _stat(parent: Control, c: Color, tip: String) -> Label:
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 6)
-	h.tooltip_text = tip
-	var dot := Panel.new()
-	dot.add_theme_stylebox_override("panel", UIKit.box(c, Color(0, 0, 0, 0), 9, 0, 0))
-	dot.custom_minimum_size = Vector2(18, 18)
-	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := UIKit.label("0", 20)
-	h.add_child(dot)
-	h.add_child(l)
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(h)
+## 아이콘 + 숫자 알약 (생명·골드·왕국 골드). 그림이 없으면 색 동그라미
+func _pill(parent: Control, icon_id: String, c: Color, tip: String, h: int = 44) -> Label:
+	var pc := PanelContainer.new()
+	var st := UIKit.toon_box(Color("2f2a3d"), h / 2, 3, 10, UIKit.INK, 3)
+	st.content_margin_left = 6
+	st.content_margin_top = 2
+	st.content_margin_bottom = 2
+	pc.add_theme_stylebox_override("panel", st)
+	pc.custom_minimum_size = Vector2(0, h)
+	pc.tooltip_text = tip
+	pc.mouse_filter = Control.MOUSE_FILTER_PASS
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 6)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.add_child(hb)
+	_icon_node(hb, icon_id, c, h - 10)
+	var l := UIKit.toon_label("0", 20 if h >= 40 else 17, Color.WHITE, 5)
+	l.custom_minimum_size.x = 34
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hb.add_child(l)
+	parent.add_child(pc)
 	return l
+
+
+func _icon_node(parent: Control, icon_id: String, c: Color, sz: int) -> void:
+	var tex := assets.icon(icon_id)
+	if tex != null:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.custom_minimum_size = Vector2(sz, sz)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		parent.add_child(tr)
+	else:
+		var dot := Panel.new()
+		dot.add_theme_stylebox_override("panel", UIKit.toon_box(c, sz / 3, 2, 0, UIKit.INK, 0))
+		dot.custom_minimum_size = Vector2(sz * 0.6, sz * 0.6)
+		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		parent.add_child(dot)
 
 
 func _build_overlay() -> void:
@@ -578,11 +648,11 @@ func _layout() -> void:
 	var size := root_ui.get_viewport_rect().size
 	var small := size.y < 600 or Build.is_touch()
 	topbar.size = Vector2(size.x, 0)
-	var rh := 92.0
+	var rh := 100.0
 	roster_bg.custom_minimum_size = Vector2(0, rh)
 	roster_bg.offset_top = -rh
 	await get_tree().process_frame
-	view.fit(size, topbar.size.y, rh)
+	view.fit(size, 96.0, rh)
 	var _unused := small
 
 
@@ -789,10 +859,14 @@ func update_hud() -> void:
 		return
 	gold_l.text = str(game.gold)
 	lives_l.text = str(game.lives)
+	crowns_l.text = str(camp.crowns)
 	if game.is_endless():
-		wave_l.text = "∞ %d단계" % game.wave_index
+		wave_l.text = "무한 디펜스"
+	elif cur_stage != "":
+		wave_l.text = "%s · %s" % [cur_stage, str(camp.difficulty(cur_diff).get("name", cur_diff))]
 	else:
-		wave_l.text = ("%s · " % cur_stage if cur_stage != "" else "") + "웨이브 %d/%d" % [game.wave_index, game.total_waves()]
+		wave_l.text = "웨이브 %d/%d" % [game.wave_index, game.total_waves()]
+	banner.refresh(game)
 	if game.result != null:
 		btn_start.disabled = true
 		btn_start.text = "종료"
@@ -1430,6 +1504,7 @@ func toggle_opt(key: String) -> void:
 func set_duel_ui(on: bool) -> void:
 	duel_ui.visible = on
 	roster_bg.visible = not on
+	banner.visible = not on
 	if on:
 		armed = ""
 		_disarm_item()
