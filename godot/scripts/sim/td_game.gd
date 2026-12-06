@@ -253,8 +253,9 @@ func _init(p_data: Dictionary, map_id: String = "", map_def: Dictionary = {}) ->
 			map = m
 	if not map_def.is_empty():
 		map = map_def  # 스테이지 전용 맵 (data/stages.json)
-	cols = int(data.grid.cols)
-	rows = int(data.grid.rows)
+	# 맵마다 크기가 다를 수 있음 (난이도가 높을수록 큰 판: MapScale). 없으면 balance.json 의 grid
+	cols = int(map.get("cols", data.grid.cols))
+	rows = int(map.get("rows", data.grid.rows))
 	for pts in map.paths:
 		paths.append(TDPath.from_points(pts))
 	for pts in map.paths:
