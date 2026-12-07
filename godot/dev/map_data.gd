@@ -137,14 +137,28 @@ static func is_finished(path: Array, cols: int, rows: int) -> bool:
 	return out_a and out_z
 
 
-## 지을 수 있는 칸 수
+## 지을 수 있는 칸 수 (게임 규칙과 같음: 길 바로 옆 한 줄, 막힌 칸·입구 포털 둘레 제외. TDGame._build_tile_sets)
 static func build_count(m: Dictionary, cols: int, rows: int) -> int:
 	var pt := all_path_tiles(m, cols, rows)
+	var portals := []
+	for p in m.paths:
+		if p.size() > 0:
+			portals.append(Vector2i(clampi(int(p[0][0]), 0, cols - 1), clampi(int(p[0][1]), 0, rows - 1)))
 	var n := 0
 	for x in cols:
 		for y in rows:
 			var t := Vector2i(x, y)
-			if not pt.has(t) and not is_blocked(m, t):
+			if pt.has(t) or is_blocked(m, t):
+				continue
+			var near_path := false
+			var near_portal := false
+			for dx in [-1, 0, 1]:
+				for dy in [-1, 0, 1]:
+					if pt.has(t + Vector2i(dx, dy)):
+						near_path = true
+					if portals.has(t + Vector2i(dx, dy)):
+						near_portal = true
+			if near_path and not near_portal:
 				n += 1
 	return n
 

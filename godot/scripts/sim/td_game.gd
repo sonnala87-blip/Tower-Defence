@@ -190,6 +190,10 @@ var rows := 9
 var paths: Array[TDPath] = []
 var path_set := {}
 var blocked_set := {}
+var build_set := {}            # 지을 수 있는 칸: 길 바로 옆 한 줄 (입구 포털 둘레 제외)
+var stand_set := {}            # 영웅·병사가 설 수 있는 칸: 길 (포털·성 칸 제외)
+var portal_tiles: Array = []   # 입구 포털이 서는 칸 (길마다 보드 안 첫 칸)
+var castle_tiles: Array = []   # 성이 서는 칸 (길 끝 보드 안 마지막 칸)
 var path_samples: Array = []   # { x, y, path, d }
 
 var gold := 0
@@ -274,6 +278,7 @@ func _init(p_data: Dictionary, map_id: String = "", map_def: Dictionary = {}) ->
 				y += sy
 	for b in map.blocked:
 		blocked_set[Vector2i(int(b[0]), int(b[1]))] = true
+	_build_tile_sets()
 
 	# 길 위 표본점 (집결지, 운석 위치 등). 보드 밖은 제외
 	for pi in range(paths.size()):
@@ -293,10 +298,58 @@ func _init(p_data: Dictionary, map_id: String = "", map_def: Dictionary = {}) ->
 	# 영웅 고양이: 성 앞 길에서 시작
 	var last := path_samples.filter(func(s): return s.path == 0)
 	var start: Dictionary = last[maxi(0, last.size() - 8)]
-	cat = make_unit("cat", -1, start.x, start.y)
-	cat.home_x = start.x
-	cat.home_y = start.y
+	var sp := snap_to_path(start.x, start.y)
+	cat = make_unit("cat", -1, sp.x, sp.y)
+	cat.home_x = sp.x
+	cat.home_y = sp.y
 	units.append(cat)
+
+
+## 칸 집합 만들기: 지을 수 있는 칸(길 옆 한 줄), 설 수 있는 칸(길), 포털·성 칸
+func _build_tile_sets() -> void:
+	portal_tiles = []
+	castle_tiles = []
+	for pts in map.paths:
+		var a: Array = pts[0]
+		var z: Array = pts[pts.size() - 1]
+		var pt := Vector2i(clampi(int(a[0]), 0, cols - 1), clampi(int(a[1]), 0, rows - 1))
+		var ct := Vector2i(clampi(int(z[0]), 0, cols - 1), clampi(int(z[1]), 0, rows - 1))
+		if not portal_tiles.has(pt):
+			portal_tiles.append(pt)
+		if not castle_tiles.has(ct):
+			castle_tiles.append(ct)
+	stand_set = {}
+	for t in path_set:
+		if in_bounds(t.x, t.y) and not portal_tiles.has(t) and not castle_tiles.has(t):
+			stand_set[t] = true
+	if stand_set.is_empty():  # 아주 짧은 길: 포털·성 칸이라도 서게 둠
+		for t in path_set:
+			if in_bounds(t.x, t.y):
+				stand_set[t] = true
+	build_set = {}
+	for x in range(cols):
+		for y in range(rows):
+			var t := Vector2i(x, y)
+			if path_set.has(t) or blocked_set.has(t) or not _next_to_path(t) or _near_portal(t):
+				continue
+			build_set[t] = true
+
+
+## 길 칸과 맞닿은 칸 (대각선 포함): 길을 따라 한 줄로 이어짐
+func _next_to_path(t: Vector2i) -> bool:
+	for dx in [-1, 0, 1]:
+		for dy in [-1, 0, 1]:
+			if path_set.has(t + Vector2i(dx, dy)):
+				return true
+	return false
+
+
+## 시작 위치(입구 포털) 칸 바로 옆 (대각선 포함)
+func _near_portal(t: Vector2i) -> bool:
+	for p in portal_tiles:
+		if absi(t.x - p.x) <= 1 and absi(t.y - p.y) <= 1:
+			return true
+	return false
 
 
 # ---------------- 도우미 ----------------
@@ -576,8 +629,50 @@ func tower_by_uid(id: int) -> Tower:
 	return null
 
 
+## 지을 수 있는 칸 (타워가 없을 때): 길 바로 옆 한 줄, 입구 포털 둘레 제외
+func is_build_tile(tx: int, ty: int) -> bool:
+	return build_set.has(Vector2i(tx, ty))
+
+
 func can_build_at(tx: int, ty: int) -> bool:
-	return in_bounds(tx, ty) and not is_path(tx, ty) and not is_blocked(tx, ty) and tower_at(tx, ty) == null
+	return in_bounds(tx, ty) and is_build_tile(tx, ty) and tower_at(tx, ty) == null
+
+
+## 영웅·병사가 설 수 있는 칸: 적이 지나는 길 (포털·성 칸 제외). 타워·조형물 위는 지나가기만 함
+func is_stand_tile(tx: int, ty: int) -> bool:
+	return stand_set.has(Vector2i(tx, ty))
+
+
+const STAND_MARGIN := 0.12
+
+
+## (x, y) 에서 가장 가까운 설 수 있는 자리. 이미 길 위면 그대로.
+## max_r >= 0 이면 (cx, cy) 에서 max_r 안의 자리만 (병영 사거리). 없으면 {}
+func snap_to_path(x: float, y: float, cx := 0.0, cy := 0.0, max_r := -1.0) -> Dictionary:
+	var best := {}
+	var bd := INF
+	for t in stand_set:
+		var px := clampf(x, t.x + STAND_MARGIN, t.x + 1.0 - STAND_MARGIN)
+		var py := clampf(y, t.y + STAND_MARGIN, t.y + 1.0 - STAND_MARGIN)
+		if max_r >= 0.0 and dist(cx, cy, px, py) > max_r:
+			# 사거리 밖: 칸 중심 쪽으로 당겨서 사거리 안 지점을 찾음
+			var found := false
+			for k in range(1, 5):
+				var f := k / 4.0
+				var qx := lerpf(px, t.x + 0.5, f)
+				var qy := lerpf(py, t.y + 0.5, f)
+				if dist(cx, cy, qx, qy) <= max_r:
+					px = qx
+					py = qy
+					found = true
+					break
+			if not found:
+				continue
+		var d := dist(x, y, px, py)
+		if d < bd:
+			bd = d
+			best = {"x": px, "y": py}
+	return best
 
 
 func build_cost(type: String) -> int:
@@ -753,10 +848,15 @@ func find_rally(t: Tower) -> Dictionary:
 	var best = null
 	var bd := INF
 	for s in path_samples:
+		if not is_stand_tile(floori(s.x), floori(s.y)):
+			continue
 		var d := dist(t.x, t.y, s.x, s.y)
 		if d < bd:
 			bd = d
 			best = s
+	if best == null:
+		best = snap_to_path(t.x, t.y)
+		bd = dist(t.x, t.y, best.x, best.y)
 	return {"x": best.x, "y": best.y, "in_range": bd <= rr, "manual": false}
 
 
@@ -779,8 +879,7 @@ func sync_barracks(t: Tower) -> void:
 		var u := make_unit(info.unit, t.uid, prev.x if alive_prev else t.x, prev.y if alive_prev else t.y)
 		u.slot = i
 		u.moving = prev == null or prev.dead or prev.moving  # 새로 나온 병사는 집결지에 먼저 도착한 뒤 싸움
-		u.home_x = t.rally.x + FORMATION[i].x
-		u.home_y = t.rally.y + FORMATION[i].y
+		_set_soldier_home(u, t.rally.x, t.rally.y)
 		if prev != null and prev.dead:
 			u.dead = true
 			u.respawn_at = prev.respawn_at
@@ -790,22 +889,42 @@ func sync_barracks(t: Tower) -> void:
 		kill_unit(u, true)
 
 
-## 집결지(웨이 포인트) 옮기기: 병영 사거리 안, 걸을 수 있는 땅
+## 병사 자리: 집결지 + 대형 간격, 길 밖으로 나가면 가장 가까운 길 위로
+func _set_soldier_home(u: Unit, rx: float, ry: float) -> void:
+	var p := snap_to_path(rx + FORMATION[u.slot].x, ry + FORMATION[u.slot].y)
+	if p.is_empty():
+		p = {"x": rx, "y": ry}
+	u.home_x = p.x
+	u.home_y = p.y
+
+
+## 집결지(웨이 포인트)로 실제 갈 자리: 병영 사거리 안의 길 위. 누른 곳이 길이 아니거나 타워·조형물 위면
+## 가장 가까운 길 위 자리로 옮김. 누른 곳이 사거리 밖이거나 사거리 안에 길이 없으면 {}
+func rally_spot(t: Tower, x: float, y: float) -> Dictionary:
+	if t == null or t.type != "barracks" or not in_bounds(floori(x), floori(y)):
+		return {}
+	var rr := num(data.towers.barracks, "rallyRange")
+	if dist(t.x, t.y, x, y) > rr:
+		return {}
+	return snap_to_path(x, y, t.x, t.y, rr)
+
+
 func can_rally_at(t: Tower, x: float, y: float) -> bool:
-	var tx := floori(x)
-	var ty := floori(y)
-	return t != null and t.type == "barracks" and in_bounds(tx, ty) and not is_blocked(tx, ty) and tower_at(tx, ty) == null \
-		and dist(t.x, t.y, x, y) <= num(data.towers.barracks, "rallyRange")
+	return not rally_spot(t, x, y).is_empty()
 
 
 func set_rally(id: int, x: float, y: float) -> bool:
 	var t := tower_by_uid(id)
-	if result != null or not can_rally_at(t, x, y):
+	if result != null:
 		return false
+	var sp := rally_spot(t, x, y)
+	if sp.is_empty():
+		return false
+	x = sp.x
+	y = sp.y
 	t.rally = {"x": x, "y": y, "in_range": true, "manual": true}
 	for u in t.units:
-		u.home_x = x + FORMATION[u.slot].x
-		u.home_y = y + FORMATION[u.slot].y
+		_set_soldier_home(u, x, y)
 		for e in u.engaged:
 			if e.blocked_by == u:
 				e.blocked_by = null
@@ -853,14 +972,15 @@ func kill_unit(u: Unit, remove: bool) -> void:
 	emit({"type": "unitDeath", "unit": u})
 
 
-## 영웅 고양이 이동: 언제든, 쿨타임 없음
+## 영웅 고양이 이동: 언제든, 쿨타임 없음. 길 위에만 설 수 있어서, 길 밖·타워·조형물을 누르면 가장 가까운 길 위로
 func move_cat(x: float, y: float) -> bool:
-	if result != null:
+	if result != null or not in_bounds(floori(x), floori(y)):
 		return false
-	var tx := floori(x)
-	var ty := floori(y)
-	if not in_bounds(tx, ty) or is_blocked(tx, ty) or tower_at(tx, ty) != null:
+	var sp := snap_to_path(x, y)
+	if sp.is_empty():
 		return false
+	x = sp.x
+	y = sp.y
 	var c := cat
 	c.home_x = x
 	c.home_y = y
@@ -1824,8 +1944,10 @@ func end_duel(reason: String) -> void:
 			b.blocked_by = null
 		b.duel_ready_at = time + num(data.duel, "retriggerDelay")
 	c.engaged = c.engaged.filter(func(e): return e != b)
-	c.home_x = c.x
-	c.home_y = c.y
+	var hp := snap_to_path(c.x, c.y)  # 보스전이 끝나면 가장 가까운 길 위로 돌아감
+	c.home_x = hp.get("x", c.x)
+	c.home_y = hp.get("y", c.y)
+	c.moving = true
 	c.walking = false
 	duel = null
 	emit({"type": "duelEnd", "reason": reason, "boss": b, "stats": d.stats})

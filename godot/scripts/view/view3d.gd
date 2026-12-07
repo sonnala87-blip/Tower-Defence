@@ -132,14 +132,19 @@ func build_board(game: TDGame) -> void:
 		for x in range(cols):
 			for y in range(rows):
 				var on_path := game.is_path(x, y)
-				mm.set_instance_transform(n, Transform3D(Basis(), Vector3(x + 0.5, -0.18 if on_path else -0.1, y + 0.5)))
+				var buildable := game.is_build_tile(x, y)
+				# 길은 낮게, 지을 수 있는 칸(길 옆 한 줄)은 밝게 솟아 있고, 나머지 풀밭은 낮고 어둡게
+				var h := -0.18 if on_path else (-0.1 if buildable else -0.2)
+				mm.set_instance_transform(n, Transform3D(Basis(), Vector3(x + 0.5, h, y + 0.5)))
 				var c: Color
 				if on_path:
 					c = (Color("e9c07f") if (x + y) % 2 else Color("e2b673")) if canyon else (Color("f0cf8e") if (x + y) % 2 else Color("e8c380"))
 				elif canyon:
-					c = Color("a3b863") if (x + y) % 2 else Color("97ad59")
+					c = (Color("a3b863") if (x + y) % 2 else Color("97ad59")) if buildable else Color("6f7a45")
 				else:
-					c = Color("9ee06a") if (x + y) % 2 else Color("8fd45e")
+					c = (Color("9ee06a") if (x + y) % 2 else Color("8fd45e")) if buildable else Color("4f8a3a")
+				if not on_path and not buildable:
+					c.a = 0.0  # 셰이더: 못 짓는 풀밭은 밝은 테 없이 평평하게
 				mm.set_instance_color(n, c)
 				n += 1
 		var tiles := MultiMeshInstance3D.new()
@@ -182,12 +187,12 @@ func build_board(game: TDGame) -> void:
 
 	# 시작 포털, 성(끝)
 	var p0: Array = game.map.paths[0]
-	var start: Array = p0[0]
 	var end: Array = p0[p0.size() - 1]
-	var portal := art.part(TDArt.torus(0.42, 0.1, 12), 0x7e57c2, 0.06)
-	portal.position = Vector3(maxf(0, start[0]) + 0.5, 0.45, start[1] + 0.5)
-	portal.rotation.z = PI / 2  # 길을 향해 세움
-	board.add_child(portal)
+	for pt in game.portal_tiles:  # 입구마다 포털 (둘레 칸에는 못 지음)
+		var portal := art.part(TDArt.torus(0.42, 0.1, 12), 0x7e57c2, 0.06)
+		portal.position = Vector3(pt.x + 0.5, 0.45, pt.y + 0.5)
+		portal.rotation.z = PI / 2  # 길을 향해 세움
+		board.add_child(portal)
 	var castle := Node3D.new()
 	var keep := art.part(TDArt.box(0.7, 0.8, 0.7), 0xeceff1, 0.05)
 	keep.position.y = 0.4

@@ -16,6 +16,7 @@ func _init() -> void:
 	endless_mode()
 	basic()
 	barracks()
+	placement_rules()
 	blocking()
 	traps()
 	trap_specials()
@@ -100,9 +101,9 @@ func campaign() -> void:
 			for y in range(9):
 				if g.can_build_at(x, y):
 					free += 1
-		if free < 60:
+		if free < 30:
 			mbad.append("%s 건설 칸 %d" % [m.id, free])
-	check("새 맵: 길은 가로세로, 막힌 칸이 길 위에 없고 건설 칸 넉넉", mbad.is_empty(), mbad)
+	check("새 맵: 길은 가로세로, 막힌 칸이 길 위에 없고 건설 칸(길 옆 한 줄) 30칸 이상", mbad.is_empty(), mbad)
 	# 배우는 순서: 타워는 한 번에 늘기만 하고, 1-1 은 화살만, 마지막 장은 전부
 	var grow := true
 	for i in range(1, list.size()):
@@ -259,6 +260,74 @@ func basic() -> void:
 	check("웨이브 진행", g.wave_index >= 1 and g.result == null)
 
 
+## 배치 규칙: 영웅·병사는 길 위에만, 타워는 길 옆 한 줄에만, 입구 포털 둘레엔 못 지음 (모든 맵 × 난이도 판 크기)
+func placement_rules() -> void:
+	print("[배치 규칙 (길 위에만 서기 · 길 옆 한 줄 건설 · 포털 둘레 금지)]")
+	var g := game()
+	g.gold += 99999
+	check("길 옆 칸은 지음", g.can_build_at(4, 3))
+	check("길에서 두 칸 떨어진 풀밭은 못 지음", not g.can_build_at(5, 3) and not g.can_build_at(10, 4))
+	check("입구 포털 바로 옆 칸은 못 지음", not g.can_build_at(0, 0) and not g.can_build_at(1, 2) and not g.can_build_at(0, 2), g.portal_tiles)
+	check("포털에서 두 칸 떨어진 길 옆 칸은 지음", g.can_build_at(2, 2))
+	check("풀밭을 누르면 고양이는 가장 가까운 길 위로", g.move_cat(5.5, 3.5) and g.is_stand_tile(floori(g.cat.home_x), floori(g.cat.home_y)), [g.cat.home_x, g.cat.home_y])
+	var tw := g.build("arrow", 4, 3)
+	check("타워 위를 누르면 고양이는 옆 길 위로 (타워 칸에는 서지 않음)", g.move_cat(4.5, 3.5) and floori(g.cat.home_x) == 3 and floori(g.cat.home_y) == 3, [g.cat.home_x, g.cat.home_y])
+	check("길 위를 누르면 그 자리 그대로", g.move_cat(7.5, 4.4) and near(g.cat.home_x, 7.5) and near(g.cat.home_y, 4.4))
+	check("포털·성 칸에는 서지 않음", g.move_cat(0.5, 1.5) and floori(g.cat.home_x) != 0 and g.move_cat(15.5, 7.5) and floori(g.cat.home_x) != 15, [g.cat.home_x, g.cat.home_y])
+	var bk := g.build("barracks", 4, 5)
+	var on_path := true
+	for u in bk.units:
+		if not g.is_stand_tile(floori(u.home_x), floori(u.home_y)):
+			on_path = false
+	check("병사 자리(대형 포함)도 길 위", on_path)
+	check("다른 타워 위를 집결지로 누르면 옆 길 위로", g.set_rally(bk.uid, tw.x, tw.y) and g.is_stand_tile(floori(bk.rally.x), floori(bk.rally.y)), bk.rally)
+
+	var c := Campaign.new(DATA)
+	var bad := []
+	var ids := []
+	for m in c.def.maps:
+		ids.append(m.id)
+	for m in DATA.maps:
+		ids.append(m.id)
+	for id in ids:
+		for d in c.difficulties():
+			var gm := TDGame.new(DATA, "", c.map_def(id, d.id))
+			var tag := "%s %s" % [id, d.id]
+			var nb := 0
+			for x in gm.cols:
+				for y in gm.rows:
+					if not gm.is_build_tile(x, y):
+						continue
+					nb += 1
+					var t := Vector2i(x, y)
+					var near_path := false
+					for dx in [-1, 0, 1]:
+						for dy in [-1, 0, 1]:
+							if gm.is_path(x + dx, y + dy):
+								near_path = true
+					if not near_path or gm.is_path(x, y) or gm.is_blocked(x, y):
+						bad.append("%s 길 옆이 아닌 건설 칸 %s" % [tag, t])
+					for p in gm.portal_tiles:
+						if absi(p.x - x) <= 1 and absi(p.y - y) <= 1:
+							bad.append("%s 포털 옆 건설 칸 %s" % [tag, t])
+			if nb < 30:
+				bad.append("%s 건설 칸 %d" % [tag, nb])
+			if not gm.is_stand_tile(floori(gm.cat.home_x), floori(gm.cat.home_y)):
+				bad.append(tag + " 고양이 시작이 길 밖")
+			gm.gold = 999999
+			for x in gm.cols:
+				for y in gm.rows:
+					if gm.can_build_at(x, y):
+						var bt := gm.build("barracks", x, y)
+						if bt != null:
+							for u in bt.units:
+								if not gm.is_stand_tile(floori(u.home_x), floori(u.home_y)):
+									bad.append("%s 병사 자리가 길 밖 (%d,%d)" % [tag, x, y])
+									break
+							gm.sell(bt.uid)
+	check("모든 맵 × 노멀·하드·하드코어: 건설은 길 옆 한 줄만, 포털 옆 금지, 고양이·병사는 길 위", bad.is_empty(), bad.slice(0, 8))
+
+
 func barracks() -> void:
 	print("[병영 · 집결지 · 1:1 막기]")
 	var g := game()
@@ -278,7 +347,8 @@ func barracks() -> void:
 			caps_ok = false
 	check("성기사·영웅 고양이만 적 2명, 나머지는 1명만 막음", caps_ok)
 	check("병영 사거리 밖은 집결지로 못 고름", not g.set_rally(b.uid, 12.5, 7.5))
-	check("막힌 칸은 집결지로 못 고름", not g.set_rally(b.uid, 0.5, 4.5))
+	check("길이 아닌 풀밭을 누르면 가장 가까운 길 위로 집결", g.set_rally(b.uid, 5.5, 3.5) and g.is_stand_tile(floori(b.rally.x), floori(b.rally.y)) \
+		and TDGame.dist(b.x, b.y, b.rally.x, b.rally.y) <= float(DATA.towers.barracks.rallyRange), b.rally)
 	var rx := 3.5
 	var ry := 1.5
 	var moved: bool = g.set_rally(b.uid, rx, ry) and b.rally.x == rx
@@ -459,15 +529,15 @@ func support() -> void:
 	g.gold += 99999
 	var arrow := g.build("arrow", 4, 3)
 	var base: float = g.tower_stats(arrow).interval
-	var sup := g.build("support", 5, 3)
+	var sup := g.build("support", 4, 4)
 	check("지원 타워 건설 (120G)", sup != null and int(DATA.towers.support.levels[0].cost) == 120)
 	check("지원: 주변 타워 공격 속도 +8%", absf(g.tower_stats(arrow).interval - base / 1.08) < 0.002, [base, g.tower_stats(arrow).interval])
-	var far := g.build("arrow", 10, 4)
+	var far := g.build("arrow", 12, 1)
 	check("지원: 반경 밖 타워는 그대로", g.tower_stats(far).interval == base)
-	var bar := g.build("barracks", 5, 4)
+	var bar := g.build("barracks", 4, 5)
 	var u: TDGame.Unit = bar.units[0]
 	check("지원: 주변 병사 방어력 +1", g.unit_armor(u) == float(u.def.armor) + 1)
-	var sup2 := g.build("support", 4, 4)
+	var sup2 := g.build("support", 4, 2)
 	g.upgrade(sup2.uid)
 	g.upgrade(sup2.uid)
 	check("같은 강화는 가장 센 것 하나만 (+16%)", absf(g.tower_stats(arrow).interval - base / 1.16) < 0.002)
@@ -486,31 +556,31 @@ func support() -> void:
 func support_specials() -> void:
 	var g := game()
 	g.gold += 99999
-	var sup := g.build("support", 5, 3)
+	var sup := g.build("support", 6, 3)
 	g.upgrade(sup.uid)
 	g.upgrade(sup.uid)
 	g.specialize(sup.uid, "fish")
 	var gold0 := g.gold
 	g.start_wave()
 	check("생선 가게: 웨이브 시작 골드 +15", g.gold == gold0 + 15)
-	var e := spawn_at(g, "grunt", {"x": 5.5, "y": 3.5})
+	var e := spawn_at(g, "grunt", {"x": 6.5, "y": 3.5})
 	var gb := g.gold
 	g.damage(e, 9999, "magic")
 	var reward := float(DATA.enemies.grunt.reward)
 	check("생선 가게: 반경 안 처치 골드 +25%", g.gold - gb == int(roundf(reward * 1.25)), g.gold - gb)
 	sup.bless_until = g.time + 10
-	var e2 := spawn_at(g, "grunt", {"x": 5.5, "y": 3.5})
+	var e2 := spawn_at(g, "grunt", {"x": 6.5, "y": 3.5})
 	gb = g.gold
 	g.damage(e2, 9999, "magic")
 	check("대박 한 판: 처치 골드 2배", g.gold - gb == int(roundf(reward * 1.25 * 2)), g.gold - gb)
 
 	var g2 := game()
 	g2.gold += 99999
-	var cl := g2.build("support", 5, 3)
+	var cl := g2.build("support", 6, 3)
 	g2.upgrade(cl.uid)
 	g2.upgrade(cl.uid)
 	g2.specialize(cl.uid, "clinic")
-	var bar := g2.build("barracks", 5, 4)
+	var bar := g2.build("barracks", 6, 4)
 	var u: TDGame.Unit = bar.units[0]
 	u.x = 5.5
 	u.home_x = 5.5
@@ -524,15 +594,15 @@ func support_specials() -> void:
 
 	var g3 := game()
 	g3.gold += 99999
-	var st := g3.build("support", 5, 3)
+	var st := g3.build("support", 6, 4)
 	g3.upgrade(st.uid)
 	g3.upgrade(st.uid)
 	g3.specialize(st.uid, "starlight")
-	var m := g3.build("magic", 4, 3)
+	var m := g3.build("magic", 6, 3)
 	g3.upgrade(m.uid)
 	g3.upgrade(m.uid)
 	g3.specialize(m.uid, "fire")
-	g3.build("arrow", 6, 3)
+	g3.build("arrow", 6, 5)
 	check("별빛 나눔탑: 타워 수만큼 피해 +5%", near(g3.tower_stats(m).damage, float(DATA.specials.fire.damage) * 1.1), g3.tower_stats(m).damage)
 	check("별빛 나눔탑: 마법 타워 ★ 재사용 -25%", g3.tower_stats(m).ability.cooldown == roundf(float(DATA.specials.fire.ability.cooldown) * 0.75))
 	check("원본 데이터는 바뀌지 않음", float(DATA.specials.fire.ability.cooldown) == 14)
@@ -1293,7 +1363,7 @@ func map_editor() -> void:
 	check("새 맵 문제 없음", MD.problems(m, cols, rows).is_empty(), MD.problems(m, cols, rows))
 	var tiles: Array = MD.path_tiles(p, cols, rows)
 	check("길 칸 수 = 11 + 4 + 5 = 20", tiles.size() == 20, tiles.size())
-	check("지을 칸 = 전체 − 길", MD.build_count(m, cols, rows) == cols * rows - 20)
+	check("지을 칸 = 길 옆 한 줄 − 입구 둘레 = 36", MD.build_count(m, cols, rows) == 36, MD.build_count(m, cols, rows))
 
 	# 편집한 맵으로 실제 게임이 돌아가는지
 	var g := TDGame.new(d, m.id)
