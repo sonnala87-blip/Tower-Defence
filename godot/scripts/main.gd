@@ -1247,6 +1247,19 @@ func _pointer_down(pos: Vector2) -> void:
 		drag = {"mode": "cat", "start": pos, "started": false, "from_card": false}
 		return
 	var t := game.tower_at(p.tx, p.ty)
+	# 영웅·병사는 타워 위에 설 수 없음: 고양이나 병영을 고른 채 타워를 누르면 가장 가까운 길 위로 옮김
+	if t != null and armed == "":
+		if selected.get("kind") == "cat":
+			if game.move_cat(p.x, p.y):
+				hide_hint()
+			update_hud()
+			return
+		var rb := game.tower_by_uid(selected.uid) if selected.get("kind") == "tower" else null
+		if rb != null and rb.type == "barracks" and rb != t and game.set_rally(rb.uid, p.x, p.y):
+			panel_key = ""
+			refresh_panel()
+			update_hud()
+			return
 	if t != null:
 		drag = {"mode": "tower", "uid": t.uid, "start": pos, "started": false}
 		return
@@ -1338,8 +1351,12 @@ func _pointer_move(pos: Vector2, pressed: bool) -> void:
 		drag.ghost.position = Vector3(p.tx + 0.5, 0.1, p.ty + 0.5)
 		view.show_overlay(p.tx + 0.5, p.ty + 0.5, _build_range(drag.type), game.can_build_at(p.tx, p.ty), {}, p)
 	else:
-		var ok := game.in_bounds(p.tx, p.ty) and not game.is_blocked(p.tx, p.ty) and game.tower_at(p.tx, p.ty) == null
-		view.show_overlay(p.x, p.y, float(game.cat.def.guard), ok)
+		# 고양이는 길 위에만: 놓일 자리(가장 가까운 길)를 미리 보여 줌
+		var sp := game.snap_to_path(p.x, p.y) if game.in_bounds(p.tx, p.ty) else {}
+		if sp.is_empty():
+			view.show_overlay(p.x, p.y, float(game.cat.def.guard), false)
+		else:
+			view.show_overlay(sp.x, sp.y, float(game.cat.def.guard), true)
 
 
 func _pointer_up(_pos: Vector2, cancelled: bool = false) -> void:
