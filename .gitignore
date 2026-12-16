@@ -2,3 +2,8 @@ node_modules/
 .DS_Store
 *.log
 tests/shots/
+
+# Secrets: API 키는 서버 환경 변수에만 둔다
+.env
+.env.*
+!.env.example
